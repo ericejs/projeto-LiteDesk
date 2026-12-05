@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro · LiteDesk</title>
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <script src="js/app.js" defer></script>
+  <script src="js/cadastro.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- MENU (começa escondido; o cadastro.js mostra para o admin) -->
+    <aside class="sidebar" id="menu" hidden>
+      <a class="brand" href="dashboard.html"><span class="brand-mark" aria-hidden="true">L</span><span>LiteDesk</span></a>
+      <p class="nav-caption">ESPAÇO DE TRABALHO</p>
+      <nav class="side-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="dashboard.html"><span class="nav-icon" aria-hidden="true">▦</span>Painel</a>
+        <a class="nav-link" href="chamados.html"><span class="nav-icon" aria-hidden="true">◎</span>Chamados</a>
+        <a class="nav-link" href="novo-chamado.html"><span class="nav-icon" aria-hidden="true">＋</span>Novo chamado</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a class="nav-link is-active" href="cadastro.html" data-admin-only hidden><span class="nav-icon" aria-hidden="true">✚</span>Cadastro</a>
+        <a class="nav-link" href="usuarios.html" data-admin-only hidden><span class="nav-icon" aria-hidden="true">♙</span>Usuários</a>
+        <a class="nav-link" href="perfil.html"><span class="nav-icon" aria-hidden="true">○</span>Meu perfil</a>
+        <button class="nav-link" id="botao-sair" type="button"><span class="nav-icon" aria-hidden="true">↩</span>Sair</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <span class="breadcrumb">Conta / Cadastro</span>
+        <p class="connection-label" id="usuario-logado"></p>
+      </header>
+
+      <section class="page-content form-page">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">CADASTRO</p>
+            <h1 id="titulo-cadastro">Criar conta</h1>
+            <p class="muted" id="subtitulo-cadastro">Preencha seus dados para abrir chamados.</p>
+          </div>
+        </div>
+
+        <form class="form-panel" id="cadastro-form">
+          <div class="field-grid">
+            <div class="field">
+              <label for="name">Nome</label>
+              <input id="name" required>
+            </div>
+            <div class="field">
+              <label for="cpf">CPF</label>
+              <input id="cpf" placeholder="000.000.000-00" maxlength="14" inputmode="numeric" required>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="email">E-mail</label>
+              <input id="email" type="email" required>
+            </div>
+            <div class="field">
+              <label for="phone">Telefone</label>
+              <input id="phone" placeholder="(11) 91234-5678" maxlength="15" inputmode="numeric" required>
+            </div>
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="password">Senha</label>
+              <input id="password" type="password" minlength="6" required>
+            </div>
+
+            <!-- Só aparece para o admin -->
+            <div class="field" id="campo-perfil" hidden>
+              <label for="role">Tipo de usuário</label>
+              <select id="role">
+                <option value="solicitante">Solicitante</option>
+                <option value="tecnico">Técnico</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <p class="form-message" id="cadastro-message" role="status"></p>
+            <a class="button button-secondary" id="link-voltar" href="index.html">Voltar ao login</a>
+            <button class="button button-primary" type="submit">Cadastrar</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

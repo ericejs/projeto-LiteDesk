@@ -1,25 +1,36 @@
-// Carrega os quatro indicadores do painel a partir da API.
-document.addEventListener("DOMContentLoaded", loadDashboard);
+// DASHBOARD.JS: painel com os totais de chamados (dashboard.html)
 
-// Consulta os totais dos quatro status permitidos e preserva o estado vazio em caso de falha.
-async function loadDashboard() {
-  const state = document.getElementById("dashboard-state");
-  try {
-    // Solicita o resumo oficial à API, sem calcular ou inventar totais no navegador.
-    const summary = await window.LiteDeskApi.getDashboardSummary();
-    const statuses = ["aberto", "pendente", "em atendimento", "finalizado"];
+exigirLogin()
 
-    statuses.forEach(function (status) {
-      const count = summary && summary[status];
-      if (!Number.isInteger(count) || count < 0) {
-        throw new Error("A API não retornou totais válidos para o painel.");
-      }
-      document.querySelector('[data-metric="' + status + '"]').textContent = String(count);
-    });
+document.addEventListener("DOMContentLoaded", carregarPainel)
 
-    window.LiteDeskUtils.showMessage(state, "", false);
-    state.hidden = true;
-  } catch (error) {
-    window.LiteDeskUtils.showMessage(state, error.message, true);
-  }
+async function carregarPainel() {
+    const aviso = document.getElementById("dashboard-state")
+
+    try {
+        // Busca os chamados que o usuário pode ver (o backend aplica as regras do perfil)
+        const chamados = await api("/tickets")
+
+        // Começa todos os totais em zero
+        const totais = {
+            aberto: 0,
+            pendente: 0,
+            em_atendimento: 0,
+            finalizado: 0
+        }
+
+        // Soma 1 no total do status de cada chamado
+        chamados.forEach(function (chamado) {
+            totais[chamado.status]++
+        })
+
+        // Coloca cada total no cartão correspondente
+        for (const status in totais) {
+            document.querySelector(`[data-metric="${status}"]`).textContent = totais[status]
+        }
+
+        aviso.hidden = true
+    } catch (error) {
+        aviso.textContent = error.message
+    }
 }
