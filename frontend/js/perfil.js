@@ -1,53 +1,66 @@
-// Carrega e permite editar os campos básicos da conta autenticada.
-document.addEventListener("DOMContentLoaded", initializeProfile);
+// PERFIL.JS: ver e editar os próprios dados (perfil.html)
 
-// Preenche o formulário somente com dados confirmados pela API.
-async function initializeProfile() {
-  const state = document.getElementById("profile-state");
-  if (!window.LiteDeskApi.isConfigured()) {
-    return;
-  }
-  try {
-    // Consulta a conta autenticada usando a sessão gerenciada pelo Back-end.
-    const user = await window.LiteDeskAuth.getCurrentUser();
-    document.getElementById("profile-name").value = user.name || "";
-    document.getElementById("profile-email").value = user.email || "";
-    document.getElementById("profile-role").value = profileRoleLabel(user.role);
-    document.getElementById("profile-name").disabled = false;
-    document.getElementById("profile-email").disabled = false;
-    document.querySelector('#profile-form button[type="submit"]').disabled = false;
-    state.hidden = true;
-    document.getElementById("profile-form").addEventListener("submit", saveProfile);
-  } catch (error) {
-    state.textContent = error.message;
-  }
+exigirLogin()
+
+document.addEventListener("DOMContentLoaded", function () {
+    aplicarMascara("profile-phone", mascaraTelefone)
+    document.getElementById("profile-form").addEventListener("submit", salvarPerfil)
+
+    carregarPerfil()
+})
+
+// Busca os dados completos de quem está logado
+async function carregarPerfil() {
+    const aviso = document.getElementById("profile-state")
+
+    try {
+        // GET /auth/me: a rota que testamos junto com o middleware
+        const usuario = await api("/auth/me")
+
+        document.getElementById("profile-name").value = usuario.name
+        document.getElementById("profile-cpf").value = mascaraCpf(usuario.cpf)
+        document.getElementById("profile-email").value = usuario.email
+        document.getElementById("profile-phone").value = usuario.phone
+        document.getElementById("profile-role").value = rotulo(usuario.role)
+
+        aviso.hidden = true
+    } catch (error) {
+        aviso.textContent = error.message
+    }
 }
 
-// Traduz os perfis reconhecidos para apresentação no campo da conta.
-function profileRoleLabel(role) {
-  const labels = {
-    solicitante: "Solicitante",
-    tecnico: "Técnico",
-    administrador: "Administrador"
-  };
-  return labels[role] || "—";
-}
+// Envia só nome, e-mail e telefone
+async function salvarPerfil(event) {
+    event.preventDefault()
 
-// Envia somente nome e e-mail para a atualização do próprio perfil.
-async function saveProfile(event) {
-  event.preventDefault();
-  const name = document.getElementById("profile-name").value.trim();
-  const email = document.getElementById("profile-email").value.trim();
-  const message = document.getElementById("profile-message");
-  if (!name || !email) {
-    window.LiteDeskUtils.showMessage(message, "Informe um nome e um e-mail válidos.", true);
-    return;
-  }
-  try {
-    // Atualiza os campos editáveis e exibe sucesso somente após resposta positiva da API.
-    await window.LiteDeskApi.updateOwnProfile({ name: name, email: email });
-    window.LiteDeskUtils.showMessage(message, "Perfil atualizado pela API.", false);
-  } catch (error) {
-    window.LiteDeskUtils.showMessage(message, error.message, true);
-  }
+    const mensagem = document.getElementById("profile-message")
+    const botao = event.target.querySelector('button[type="submit"]')
+
+    const dados = {
+        name: document.getElementById("profile-name").value.trim(),
+        email: document.getElementById("profile-email").value.trim(),
+        phone: document.getElementById("profile-phone").value.trim()
+    }
+
+    botao.disabled = true
+    mostrarMensagem(mensagem, "", false)
+
+    try {
+        // PUT /users/me: o backend mantém o perfil e o status atuais
+        const atualizado = await api("/users/me", "PUT", dados)
+
+        // Atualiza o nome guardado no navegador (usado no topo da tela)
+        const usuario = pegarUsuario()
+        usuario.name = atualizado.name
+        usuario.email = atualizado.email
+        salvarLogin(localStorage.getItem("token"), usuario)
+
+        document.getElementById("usuario-logado").textContent = usuario.name + " · " + rotulo(usuario.role)
+
+        mostrarMensagem(mensagem, "Perfil atualizado com sucesso!", false)
+    } catch (error) {
+        mostrarMensagem(mensagem, error.message, true)
+    }
+
+    botao.disabled = false
 }

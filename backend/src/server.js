@@ -1,35 +1,47 @@
-import Fastify from "fastify";
-import cors from "@fastify/cors";
-import 'dotenv/config';
+// SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
+import Fastify from "fastify"
+import authRoutes from "./routes/authRoutes.js"
+import ticketsRoutes from "./routes/ticketsRoutes.js"
+import usersRoutes from "./routes/usersRoutes.js"
+import fastifyStatic from "@fastify/static"
+import path from "node:path"
 
-const srv = Fastify({
-  logger: true,
-});
+const fastify = Fastify({
+    logger: true
+})
 
-await srv.register(cors, {
-  origin: [
-    'http://localhost:3000',
-  ],
-});
+// Rota de teste, para saber se o servidor está no ar
+fastify.get("/teste", async () => {
+    return { mensagem: "Servidor LiteDesk funcionando!" }
+})
 
-// Define uma rota inicial para verificar se a API está funcionando.
+// Registra as rotas de login com o prefixo /auth
+fastify.register(authRoutes, {
+    prefix: "/auth"
+})
 
-srv.get('/', async (req, rep) => {
-    return rep.code(200).send({
-        status: 'Online!',
-        mensagem: 'Positivo e operante!',
-    });
-});
+// Registra as rotas de chamados com o prefixo /tickets
+fastify.register(ticketsRoutes, {
+    prefix: "/tickets"
+})
 
-// Define a porta e inicia o servidor.
+// Registra as rotas de usuários com o prefixo /users
+fastify.register(usersRoutes, {
+    prefix: "/users"
+})
 
-const PORT = process.env.PORT || 3000;
-try {
-    await srv.listen({
-        port: PORT,
-        host: '0.0.0.0',
-    });
-} catch (error) {
-    app.log.error(error);
-    process.exit(1);
+// Entrega os arquivos da pasta frontend (HTML, CSS e JS das telas)
+fastify.register(fastifyStatic, {
+    root: path.join(import.meta.dirname, "..", "..", "frontend")
+})
+
+const start = async () => {
+    try {
+        await fastify.listen({ port: 3000 })
+    } catch (err) {
+        fastify.log.error(err)
+        process.exit(1)
+    }
 }
+
+start()

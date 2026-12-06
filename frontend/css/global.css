@@ -71,6 +71,7 @@ label { color: #444548; font-size: 12px; font-weight: 600; }
 .form-message { min-height: 18px; margin: 0; color: var(--accent-dark); font-size: 12px; line-height: 1.5; }
 .form-message:empty { min-height: 0; }
 .message-error { color: #a33e32; }
+.message-success { color: var(--green); font-weight: 600; }
 .empty-state { margin: 0; padding: 24px; border: 1px dashed #dedbd4; border-radius: var(--radius); background: rgba(255,255,255,.52); color: var(--muted); font-size: 13px; line-height: 1.55; text-align: center; }
 .notice { padding: 15px 17px; border: 1px solid #e8e1d6; border-radius: var(--radius); background: #fdfbf7; color: #706653; font-size: 13px; line-height: 1.55; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
@@ -93,3 +94,9 @@ label { color: #444548; font-size: 12px; font-weight: 600; }
   .page-heading > .button { align-self: stretch; }
   .connection-label { font-size: 10px; }
 }
+
+/* Botão Sair com a mesma aparência dos links do menu */
+button.nav-link { width: 100%; border: 0; background: transparent; cursor: pointer; text-align: left; }
+
+/* Sem o menu (visitante no cadastro), o conteúdo ocupa a tela toda */
+.sidebar[hidden] + .main-content { width: 100%; margin-left: 0; }

@@ -1,93 +1,109 @@
-// Prepara os filtros e carrega a lista de chamados permitidos pela API.
-document.addEventListener("DOMContentLoaded", initializeTicketList);
+// CHAMADOS.JS: lista de chamados com busca e filtro (chamados.html)
 
-let loadedTickets = [];
+exigirLogin()
 
-// Carrega os chamados e conecta os controles de pesquisa e status à tabela.
-async function initializeTicketList() {
-  document.getElementById("ticket-search").addEventListener("input", renderFilteredTickets);
-  document.getElementById("status-filter").addEventListener("change", renderFilteredTickets);
-  try {
-    // Solicita à API a lista de chamados autorizada para a conta atual.
-    const response = await window.LiteDeskApi.getTickets();
-    loadedTickets = Array.isArray(response) ? response : response.items;
-    if (!Array.isArray(loadedTickets)) {
-      throw new Error("A API retornou uma lista de chamados inválida.");
+// Guarda a lista que veio do backend, para filtrar sem buscar de novo
+let todosChamados = []
+
+document.addEventListener("DOMContentLoaded", function () {
+    // Refaz a tabela a cada letra digitada e a cada troca de status
+    document.getElementById("ticket-search").addEventListener("input", mostrarChamados)
+    document.getElementById("status-filter").addEventListener("change", mostrarChamados)
+
+    carregarChamados()
+})
+
+// Busca os chamados UMA vez no backend
+async function carregarChamados() {
+    try {
+        todosChamados = await api("/tickets")
+        mostrarChamados()
+    } catch (error) {
+        mostrarAviso(error.message)
     }
-    renderFilteredTickets();
-  } catch (error) {
-    setTicketListState(error.message);
-  }
 }
 
-// Renderiza apenas os registros que correspondem aos filtros atuais.
-function renderFilteredTickets() {
-  const search = document.getElementById("ticket-search").value.trim().toLocaleLowerCase("pt-BR");
-  const status = document.getElementById("status-filter").value;
-  const filtered = loadedTickets.filter(function (ticket) {
-    const searchable = [ticket.number, ticket.title, ticket.requester, ticket.assignee]
-      .filter(Boolean).join(" ").toLocaleLowerCase("pt-BR");
-    return (!search || searchable.includes(search)) && (!status || ticket.status === status);
-  });
-  renderTickets(filtered);
+// Filtra a lista e monta a tabela
+function mostrarChamados() {
+    const busca = document.getElementById("ticket-search").value.trim().toLowerCase()
+    const status = document.getElementById("status-filter").value
+
+    const filtrados = todosChamados.filter(function (chamado) {
+        // Junta os textos onde a busca vai procurar
+        const texto = [
+            numeroChamado(chamado.id),
+            chamado.title,
+            chamado.requester_name,
+            chamado.technician_name || ""
+        ].join(" ").toLowerCase()
+
+        const passaNaBusca = texto.includes(busca)
+        const passaNoStatus = status === "" || chamado.status === status
+
+        return passaNaBusca && passaNoStatus
+    })
+
+    const corpoTabela = document.getElementById("tickets-body")
+    corpoTabela.replaceChildren()   // limpa as linhas anteriores
+
+    if (filtrados.length === 0) {
+        if (todosChamados.length === 0) {
+            mostrarAviso("Nenhum chamado encontrado.")
+        } else {
+            mostrarAviso("Nenhum chamado corresponde à busca.")
+        }
+        return
+    }
+
+    document.getElementById("tickets-state").hidden = true
+
+    filtrados.forEach(function (chamado) {
+        const linha = document.createElement("tr")
+
+        adicionarCelula(linha, numeroChamado(chamado.id), "ticket-number")
+        adicionarCelula(linha, chamado.title, "ticket-title-cell")
+        adicionarCelula(linha, chamado.requester_name)
+        adicionarCelula(linha, chamado.technician_name || "—")
+        adicionarEtiqueta(linha, rotulo(chamado.priority), "priority-badge priority-" + chamado.priority)
+        adicionarEtiqueta(linha, rotulo(chamado.status), "status-badge status-" + chamado.status.replace("_", "-"))
+        adicionarCelula(linha, formatarData(chamado.created_at))
+
+        // Link para a tela de detalhes, levando o id na URL
+        const celulaLink = document.createElement("td")
+        const link = document.createElement("a")
+        link.className = "view-link"
+        link.href = "detalhes-chamado.html?id=" + chamado.id
+        link.textContent = "Visualizar"
+        celulaLink.appendChild(link)
+        linha.appendChild(celulaLink)
+
+        corpoTabela.appendChild(linha)
+    })
 }
 
-// Monta as linhas usando textContent para exibir os dados recebidos sem interpretar HTML.
-function renderTickets(tickets) {
-  const body = document.getElementById("tickets-body");
-  body.replaceChildren();
-
-  if (tickets.length === 0) {
-    setTicketListState(loadedTickets.length ? "Nenhum chamado corresponde aos filtros." : "Nenhum chamado disponível.");
-    return;
-  }
-
-  tickets.forEach(function (ticket) {
-    const row = document.createElement("tr");
-    const values = [
-      { text: ticket.number || ticket.id || "—", className: "ticket-number" },
-      { text: ticket.title || "—", className: "ticket-title-cell" },
-      { text: ticket.requester || "—" },
-      { text: ticket.assignee || "—" },
-      { text: ticket.priority || "—", className: "priority-badge priority-" + normalizeClass(ticket.priority) },
-      { text: ticket.status || "—", className: "status-badge " + window.LiteDeskUtils.statusClass(ticket.status) },
-      { text: window.LiteDeskUtils.formatDate(ticket.createdAt) }
-    ];
-
-    values.forEach(function (value) {
-      const cell = document.createElement("td");
-      cell.textContent = value.text;
-      if (value.className) {
-        cell.className = value.className;
-      }
-      row.appendChild(cell);
-    });
-
-    const actionCell = document.createElement("td");
-    const link = document.createElement("a");
-    link.className = "view-link";
-    link.href = "detalhes-chamado.html?id=" + encodeURIComponent(ticket.id);
-    link.textContent = "Visualizar";
-    link.setAttribute("aria-label", "Visualizar detalhes do chamado " + (ticket.number || ticket.id || ""));
-    actionCell.appendChild(link);
-    row.appendChild(actionCell);
-    body.appendChild(row);
-  });
-  setTicketListState("");
+// Cria uma célula de texto simples
+function adicionarCelula(linha, texto, classe) {
+    const celula = document.createElement("td")
+    celula.textContent = texto
+    if (classe) {
+        celula.className = classe
+    }
+    linha.appendChild(celula)
 }
 
-// Atualiza a mensagem de estado da tabela sem deixar registros antigos aparentarem estar atualizados.
-function setTicketListState(message) {
-  const state = document.getElementById("tickets-state");
-  state.textContent = message;
-  state.hidden = !message;
-  if (message) {
-    document.getElementById("tickets-body").replaceChildren();
-  }
+// Cria uma célula com etiqueta colorida (status ou prioridade)
+function adicionarEtiqueta(linha, texto, classe) {
+    const celula = document.createElement("td")
+    const etiqueta = document.createElement("span")
+    etiqueta.className = classe
+    etiqueta.textContent = texto
+    celula.appendChild(etiqueta)
+    linha.appendChild(celula)
 }
 
-// Gera um fragmento de classe apenas para as etiquetas visuais de prioridade.
-function normalizeClass(value) {
-  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+// Mostra uma mensagem no lugar da tabela
+function mostrarAviso(texto) {
+    const aviso = document.getElementById("tickets-state")
+    aviso.textContent = texto
+    aviso.hidden = false
 }
