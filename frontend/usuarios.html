@@ -55,12 +55,54 @@
                 <th>Telefone</th>
                 <th>Perfil</th>
                 <th>Conta</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody id="users-body"></tbody>
           </table>
           <p class="empty-state" id="users-list-state">Carregando usuários...</p>
         </div>
+
+        <form class="form-panel user-form" id="user-edit-form" hidden>
+          <h2>Editar usuário</h2>
+          <div class="field-grid">
+            <div class="field">
+              <label for="edit-name">Nome</label>
+              <input id="edit-name" required>
+            </div>
+            <div class="field">
+              <label for="edit-email">E-mail</label>
+              <input id="edit-email" type="email" required>
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="edit-phone">Telefone</label>
+              <input id="edit-phone" maxlength="15" inputmode="numeric" required>
+            </div>
+            <div class="field">
+              <label for="edit-role">Perfil</label>
+              <select id="edit-role" required>
+                <option value="solicitante">Solicitante</option>
+                <option value="tecnico">Técnico</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="edit-active">Conta</label>
+            <select id="edit-active" required>
+              <option value="true">Ativa</option>
+              <option value="false">Desativada</option>
+            </select>
+            <small>O CPF e a senha não podem ser alterados nesta tela.</small>
+          </div>
+          <div class="form-actions">
+            <p class="form-message" id="user-edit-message" role="status"></p>
+            <button class="button button-secondary" id="cancel-user-edit" type="button">Cancelar</button>
+            <button class="button button-primary" type="submit">Salvar alterações</button>
+          </div>
+        </form>
       </section>
     </main>
   </div>

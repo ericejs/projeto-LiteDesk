@@ -56,6 +56,14 @@
             <small>Inclua informações que ajudem a entender a solicitação.</small>
           </div>
 
+          <div class="field">
+            <label for="ticket-images">Fotos do problema (opcional)</label>
+            <input id="ticket-images" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="ticket-image-help">
+            <small id="ticket-image-help">JPEG, PNG ou WebP; até 5 imagens, 5 MB por imagem e 15 MB no total. Você pode remover uma foto antes de enviar.</small>
+            <p class="form-message" id="ticket-image-message" role="status" aria-live="polite"></p>
+            <div class="image-preview-list" id="ticket-image-preview"></div>
+          </div>
+
           <div class="field-grid">
             <div class="field">
               <label for="category">Categoria</label>

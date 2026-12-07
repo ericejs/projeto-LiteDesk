@@ -47,10 +47,14 @@ async function api(endereco, metodo = "GET", dados) {
         opcoes.headers.Authorization = "Bearer " + token
     }
 
-    // Envia os dados do formulário em JSON
+    // FormData define seu próprio Content-Type com boundary para os arquivos
     if (dados) {
-        opcoes.headers["Content-Type"] = "application/json"
-        opcoes.body = JSON.stringify(dados)
+        if (dados instanceof FormData) {
+            opcoes.body = dados
+        } else {
+            opcoes.headers["Content-Type"] = "application/json"
+            opcoes.body = JSON.stringify(dados)
+        }
     }
 
     const resposta = await fetch(endereco, opcoes)
@@ -67,6 +71,25 @@ async function api(endereco, metodo = "GET", dados) {
     }
 
     return resultado
+}
+
+async function apiArquivo(endereco) {
+    const headers = {}
+    const token = localStorage.getItem("token")
+    if (token) {
+        headers.Authorization = "Bearer " + token
+    }
+
+    const resposta = await fetch(endereco, { headers })
+    if (resposta.status === 401 && endereco !== "/auth/login") {
+        sair()
+    }
+    if (!resposta.ok) {
+        const resultado = await resposta.json()
+        throw new Error(resultado.message || "Erro ao carregar a imagem.")
+    }
+
+    return await resposta.blob()
 }
 
 // ===== TEXTOS PARA A TELA =====
@@ -156,6 +179,122 @@ function aplicarMascara(idDoCampo, funcaoMascara) {
     }
 }
 
+function configurarSeletorImagens(inputId, previewId, statusId) {
+    const entrada = document.getElementById(inputId)
+    const previa = document.getElementById(previewId)
+    const status = document.getElementById(statusId)
+    const imagens = []
+    let urlsTemporarias = []
+    const tiposPermitidos = ["image/jpeg", "image/png", "image/webp"]
+    const maximoImagens = 5
+    const maximoPorImagem = 5 * 1024 * 1024
+    const maximoTotal = 15 * 1024 * 1024
+
+    function renderizar() {
+        urlsTemporarias.forEach(function (url) {
+            URL.revokeObjectURL(url)
+        })
+        urlsTemporarias = []
+        previa.replaceChildren()
+
+        imagens.forEach(function (arquivo, indice) {
+            const figura = document.createElement("figure")
+            figura.className = "image-preview-item"
+
+            const imagem = document.createElement("img")
+            imagem.src = URL.createObjectURL(arquivo)
+            imagem.alt = arquivo.name
+            urlsTemporarias.push(imagem.src)
+
+            const nome = document.createElement("figcaption")
+            nome.textContent = arquivo.name
+
+            const remover = document.createElement("button")
+            remover.className = "image-remove-button"
+            remover.type = "button"
+            remover.textContent = "Remover"
+            remover.setAttribute("aria-label", `Remover imagem ${arquivo.name}`)
+            remover.addEventListener("click", function () {
+                imagens.splice(indice, 1)
+                renderizar()
+                if (imagens.length === 0) {
+                    status.textContent = ""
+                    status.classList.remove("message-error", "message-success")
+                } else {
+                    mostrarMensagem(status, `${imagens.length} imagem(ns) pronta(s) para envio.`, false)
+                }
+            })
+
+            figura.append(imagem, nome, remover)
+            previa.appendChild(figura)
+        })
+    }
+
+    entrada.addEventListener("change", function () {
+        const erros = []
+        Array.from(entrada.files || []).forEach(function (arquivo) {
+            const tamanhoAtual = imagens.reduce((total, item) => total + item.size, 0)
+            if (!tiposPermitidos.includes(arquivo.type)) {
+                erros.push(`${arquivo.name}: use JPEG, PNG ou WebP.`)
+            } else if (arquivo.size === 0 || arquivo.size > maximoPorImagem) {
+                erros.push(`${arquivo.name}: cada imagem deve ter até 5 MB.`)
+            } else if (imagens.length >= maximoImagens) {
+                erros.push(`É permitido anexar até ${maximoImagens} imagens.`)
+            } else if (tamanhoAtual + arquivo.size > maximoTotal) {
+                erros.push("O tamanho total das imagens não pode ultrapassar 15 MB.")
+            } else {
+                imagens.push(arquivo)
+            }
+        })
+
+        entrada.value = ""
+        renderizar()
+        if (erros.length > 0) {
+            mostrarMensagem(status, erros.join(" "), true)
+        } else if (imagens.length > 0) {
+            mostrarMensagem(status, `${imagens.length} imagem(ns) pronta(s) para envio.`, false)
+        }
+    })
+
+    return {
+        arquivos: function () {
+            return [...imagens]
+        },
+        limpar: function () {
+            imagens.length = 0
+            entrada.value = ""
+            renderizar()
+            status.textContent = ""
+            status.classList.remove("message-error", "message-success")
+        }
+    }
+}
+
+// Adiciona um controle para alternar a visibilidade dos campos de senha
+function configurarAlternanciaSenha() {
+    document.querySelectorAll('input[type="password"]').forEach(function (campo) {
+        const envolve = document.createElement("div")
+        envolve.className = "password-input"
+        campo.parentNode.insertBefore(envolve, campo)
+        envolve.appendChild(campo)
+
+        const botao = document.createElement("button")
+        botao.className = "password-toggle"
+        botao.type = "button"
+        botao.textContent = "Mostrar"
+        botao.setAttribute("aria-label", "Mostrar senha")
+        botao.setAttribute("aria-controls", campo.id)
+        botao.setAttribute("aria-pressed", "false")
+        botao.addEventListener("click", function () {
+            const mostrar = campo.type === "password"
+            campo.type = mostrar ? "text" : "password"
+            botao.textContent = mostrar ? "Ocultar" : "Mostrar"
+            botao.setAttribute("aria-label", mostrar ? "Ocultar senha" : "Mostrar senha")
+            botao.setAttribute("aria-pressed", String(mostrar))
+        })
+        envolve.appendChild(botao)
+    })
+}
 
 // ===== MENU =====
 
@@ -184,3 +323,4 @@ function montarMenu() {
 
 // Roda o montarMenu quando o HTML terminar de carregar
 document.addEventListener("DOMContentLoaded", montarMenu)
+document.addEventListener("DOMContentLoaded", configurarAlternanciaSenha)

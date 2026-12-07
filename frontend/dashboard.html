@@ -69,6 +69,49 @@
         </section>
 
         <p class="empty-state" id="dashboard-state">Carregando indicadores...</p>
+
+        <section class="dashboard-tickets" aria-labelledby="dashboard-tickets-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="dashboard-tickets-title">Chamados</h2>
+              <p class="muted">Consulte e acompanhe os chamados disponíveis para o seu perfil.</p>
+            </div>
+          </div>
+
+          <section class="table-toolbar" aria-label="Pesquisa e filtros de chamados">
+            <label class="search-field">
+              <span aria-hidden="true">⌕</span>
+              <input id="dashboard-ticket-search" type="search" placeholder="Pesquisar chamados" autocomplete="off">
+            </label>
+            <label class="filter-label" for="dashboard-status-filter">Status</label>
+            <select id="dashboard-status-filter">
+              <option value="">Todos os status</option>
+              <option value="aberto">Aberto</option>
+              <option value="pendente">Pendente</option>
+              <option value="em_atendimento">Em atendimento</option>
+              <option value="finalizado">Finalizado</option>
+            </select>
+          </section>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Número</th>
+                  <th>Título</th>
+                  <th>Solicitante</th>
+                  <th>Técnico responsável</th>
+                  <th>Prioridade</th>
+                  <th>Status</th>
+                  <th>Data de abertura</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-tickets-body"></tbody>
+            </table>
+            <p class="empty-state table-empty" id="dashboard-tickets-state">Carregando chamados...</p>
+          </div>
+        </section>
       </section>
     </main>
   </div>

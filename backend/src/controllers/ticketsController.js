@@ -2,6 +2,7 @@
 // SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
 
 import ticketsRepository from "../repositories/ticketsRepository.js"
+import { lerImagem, removerImagens, salvarImagens } from "../services/ticketAttachmentsService.js"
 
 // Valores aceitos (os mesmos do CHECK no schema.sql)
 const CATEGORIAS = ["hardware", "software", "rede", "acesso", "outros"]
@@ -58,6 +59,25 @@ async function buscaChamado(request) {
     return { chamado }
 }
 
+function metadadosAnexos(imagens) {
+    return imagens.map((imagem) => ({
+        storage_name: imagem.storageName,
+        original_name: imagem.originalName,
+        content_type: imagem.mimeType,
+        file_size: imagem.size
+    }))
+}
+
+async function salvarAnexosEExecutar(imagens, persistir) {
+    const salvas = await salvarImagens(imagens)
+    try {
+        return await persistir(metadadosAnexos(salvas))
+    } catch (error) {
+        await removerImagens(salvas)
+        throw error
+    }
+}
+
 // ===== CONTROLLER =====
 
 const ticketsController = {
@@ -88,8 +108,8 @@ const ticketsController = {
     },
 
     // Abre um chamado novo
-    async post(request, reply) {
-        const { title, description, category, priority } = request.body || {}
+    async post(request, reply, body = request.body || {}, images = []) {
+        const { title, description, category, priority } = body
 
         if (!title || !description) {
             return reply.code(400).send({ message: "Informe o título e a descrição." })
@@ -101,17 +121,56 @@ const ticketsController = {
             return reply.code(400).send({ message: "Prioridade inválida." })
         }
 
-        const chamado = await ticketsRepository.post(
-            title.trim(),
-            description.trim(),
-            category,
-            priority,
-            request.usuario.id
-        )
-
-        await ticketsRepository.postUpdate(chamado.id, request.usuario.id, "Chamado aberto.")
+        let chamado
+        if (images.length > 0) {
+            chamado = await salvarAnexosEExecutar(images, (anexos) =>
+                ticketsRepository.postWithAttachments(
+                    title.trim(),
+                    description.trim(),
+                    category,
+                    priority,
+                    request.usuario.id,
+                    anexos
+                )
+            )
+        } else {
+            chamado = await ticketsRepository.post(
+                title.trim(),
+                description.trim(),
+                category,
+                priority,
+                request.usuario.id
+            )
+            await ticketsRepository.postUpdate(chamado.id, request.usuario.id, "Chamado aberto.")
+        }
 
         return reply.code(201).send(chamado)
+    },
+
+    // Lê uma imagem anexada a um chamado que o usuário pode acessar
+    async getAttachment(request, reply) {
+        const attachmentId = Number(request.params.attachmentId)
+        if (!Number.isInteger(attachmentId) || attachmentId < 1) {
+            return reply.code(400).send({ message: "Número de imagem inválido." })
+        }
+
+        const { chamado, erro, aviso } = await buscaChamado(request)
+        if (erro) {
+            return reply.code(erro).send({ message: aviso })
+        }
+
+        const anexo = await ticketsRepository.getAttachmentById(chamado.id, attachmentId)
+        if (!anexo) {
+            return reply.code(404).send({ message: "Imagem não encontrada." })
+        }
+
+        const imagem = await lerImagem(anexo.storage_name)
+        return reply
+            .type(anexo.content_type)
+            .header("Content-Disposition", "inline")
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Cache-Control", "private, no-store")
+            .send(imagem)
     },
 
     // Altera status e prioridade (só técnico e admin)
@@ -196,6 +255,36 @@ const ticketsController = {
         }
 
         const item = await ticketsRepository.postUpdate(chamado.id, request.usuario.id, message.trim())
+
+        return reply.code(201).send(item)
+    },
+
+    // Registra ocorrência com fotos (só técnico ou administrador)
+    async addOccurrence(request, reply, body = request.body || {}, images = []) {
+        if (!ehTecnicoOuAdmin(request.usuario)) {
+            return reply.code(403).send({ message: "Apenas técnicos e administradores podem registrar ocorrências." })
+        }
+
+        const { message } = body
+        if (!message || !message.trim()) {
+            return reply.code(400).send({ message: "Descreva a ocorrência." })
+        }
+
+        const { chamado, erro, aviso } = await buscaChamado(request)
+        if (erro) {
+            return reply.code(erro).send({ message: aviso })
+        }
+
+        const item = images.length > 0
+            ? await salvarAnexosEExecutar(images, (anexos) =>
+                ticketsRepository.postUpdateWithAttachments(
+                    chamado.id,
+                    request.usuario.id,
+                    message.trim(),
+                    anexos
+                )
+            )
+            : await ticketsRepository.postUpdate(chamado.id, request.usuario.id, message.trim())
 
         return reply.code(201).send(item)
     },

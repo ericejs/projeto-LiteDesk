@@ -57,7 +57,7 @@
             <div><dt>Solicitante</dt><dd id="ticket-requester">—</dd></div>
             <div><dt>Técnico responsável</dt><dd id="ticket-assignee">—</dd></div>
             <div><dt>Categoria</dt><dd id="ticket-category">—</dd></div>
-            <div><dt>Prioridade</dt><dd id="ticket-priority">—</dd></div>
+            <div><dt>Prioridade</dt><dd class="priority-badge" id="ticket-priority">—</dd></div>
             <div><dt>Data de abertura</dt><dd id="ticket-created">—</dd></div>
             <div><dt>Data de finalização</dt><dd id="ticket-finished">—</dd></div>
           </dl>
@@ -129,6 +129,28 @@
           </form>
         </section>
 
+        <section class="detail-panel" id="occurrence-section" hidden>
+          <h2>Registrar ocorrência de campo</h2>
+          <p class="muted">Descreva o que encontrou no atendimento e, se necessário, anexe fotos.</p>
+          <form id="occurrence-form">
+            <div class="field">
+              <label for="occurrence-message">Descrição da ocorrência</label>
+              <textarea id="occurrence-message" rows="3" placeholder="Registre o que foi encontrado ou realizado" required></textarea>
+            </div>
+            <div class="field">
+              <label for="occurrence-images">Fotos da ocorrência (opcional)</label>
+              <input id="occurrence-images" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="occurrence-image-help">
+              <small id="occurrence-image-help">JPEG, PNG ou WebP; até 5 imagens, 5 MB por imagem e 15 MB no total. Você pode remover uma foto antes de enviar.</small>
+              <p class="form-message" id="occurrence-image-message" role="status" aria-live="polite"></p>
+              <div class="image-preview-list" id="occurrence-image-preview"></div>
+            </div>
+            <div class="form-actions">
+              <p class="form-message" id="occurrence-message-status" role="status" aria-live="polite"></p>
+              <button class="button button-primary" type="submit">Registrar ocorrência</button>
+            </div>
+          </form>
+        </section>
+
         <!-- HISTÓRICO -->
         <section class="detail-panel history-panel">
           <div class="section-heading">
@@ -158,5 +180,13 @@
       </section>
     </main>
   </div>
+
+  <dialog class="image-modal" id="ticket-image-modal" aria-labelledby="ticket-image-modal-caption">
+    <div class="image-modal-content">
+      <button class="image-modal-close" id="ticket-image-modal-close" type="button" aria-label="Fechar imagem">×</button>
+      <img id="ticket-image-modal-img" alt="">
+      <p id="ticket-image-modal-caption"></p>
+    </div>
+  </dialog>
 </body>
 </html>

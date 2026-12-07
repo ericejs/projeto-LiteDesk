@@ -45,12 +45,13 @@
 .ticket-number { color: var(--accent-dark); font-weight: 600; }
 .ticket-title-cell { max-width: 220px; overflow: hidden; color: var(--ink) !important; font-weight: 600; text-overflow: ellipsis; }
 .status-badge, .priority-badge, .account-badge { display: inline-flex; min-height: 23px; align-items: center; padding: 0 8px; border-radius: 4px; background: #f1f0ed; color: #66666a; font-size: 10px; font-weight: 600; }
-.status-aberto { background: #f8ece7; color: #a44c34; }
-.status-pendente { background: #f8f1e4; color: #926929; }
-.status-em-atendimento { background: #eaf0f5; color: #496d8d; }
-.status-finalizado { background: #eaf1ec; color: #50745e; }
-.priority-critica, .priority-alta { color: #a44c34; }
-.priority-media { color: #926929; }
+.status-aberto { background: #fee2e2; color: #b42318; }
+.status-pendente { background: #fef3c7; color: #92400e; }
+.status-em-atendimento { background: #dbeafe; color: #1d4ed8; }
+.status-finalizado { background: #dcfce7; color: #166534; }
+.priority-baixa { background: #dcfce7; color: #166534; }
+.priority-media { background: #fef3c7; color: #92400e; }
+.priority-alta, .priority-critica { background: #fee2e2; color: #b42318; }
 .view-link { color: var(--accent-dark); font-size: 11px; font-weight: 600; }
 .table-empty { margin: 13px; }
 .history-panel { margin-top: 18px; }
@@ -69,6 +70,25 @@
 .history-item strong { color: var(--ink-soft); font-size: 12px; }
 .history-item p { margin: 6px 0 0; color: #77777a; font-size: 12px; line-height: 1.55; }
 .history-item time { display: block; margin-top: 6px; color: var(--muted); font-size: 10px; }
+.image-preview-list, .ticket-image-gallery { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.image-preview-item { width: min(160px, 100%); margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: #fff; }
+.image-preview-item img, .ticket-image-button img { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 4px; object-fit: cover; }
+.image-preview-item figcaption { overflow: hidden; margin-top: 7px; color: var(--ink-soft); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.image-remove-button { margin-top: 7px; padding: 4px 0; border: 0; background: transparent; color: var(--accent-dark); cursor: pointer; font-size: 11px; font-weight: 600; }
+.image-remove-button:hover { text-decoration: underline; }
+.ticket-image-button { display: block; width: min(220px, 100%); padding: 0; border: 0; background: transparent; color: inherit; cursor: zoom-in; text-align: left; }
+.ticket-image-button img { border: 1px solid var(--line); object-fit: contain; }
+.ticket-image-button:hover img { border-color: var(--accent); }
+.ticket-image-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.ticket-image-name { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.image-load-error { color: #a33e32 !important; }
+.image-modal { width: min(92vw, 1000px); max-width: 92vw; max-height: 90vh; padding: 24px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: #fff; box-shadow: 0 20px 70px rgba(0,0,0,.35); }
+.image-modal::backdrop { background: rgba(25,27,29,.78); backdrop-filter: blur(3px); }
+.image-modal-content { position: relative; display: grid; justify-items: center; gap: 12px; }
+.image-modal-content img { display: block; max-width: 100%; max-height: 78vh; border-radius: 5px; object-fit: contain; }
+.image-modal-content p { max-width: 100%; margin: 0; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; text-align: center; }
+.image-modal-close { position: absolute; top: -17px; right: -17px; z-index: 1; display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; font-size: 24px; line-height: 1; }
+.image-modal-close:hover { background: var(--surface-soft); }
 
 .form-page { max-width: 890px; margin-left: 0; }
 .form-panel { padding: 23px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }

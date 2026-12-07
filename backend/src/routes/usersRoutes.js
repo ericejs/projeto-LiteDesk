@@ -30,4 +30,9 @@ export default async function usersRoutes(fastify) {
     fastify.put("/:id", { preHandler: [verificaToken, somenteAdmin] }, async (request, reply) => {
         return await usersController.put(request, reply)
     })
+
+    // DELETE /users/5 → admin exclui um usuário sem registros associados
+    fastify.delete("/:id", { preHandler: [verificaToken, somenteAdmin] }, async (request, reply) => {
+        return await usersController.delete(request, reply)
+    })
 }

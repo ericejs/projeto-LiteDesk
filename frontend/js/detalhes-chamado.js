@@ -4,6 +4,8 @@ const usuarioLogado = exigirLogin()
 
 // Pega o número da URL: detalhes-chamado.html?id=5  →  "5"
 const idChamado = new URLSearchParams(window.location.search).get("id")
+const urlsImagensCarregadas = []
+let seletorImagensOcorrencia
 
 document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("assume-ticket").addEventListener("click", assumirChamado)
@@ -11,6 +13,25 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("solution-form").addEventListener("submit", registrarSolucao)
     document.getElementById("reopen-form").addEventListener("submit", reabrirChamado)
     document.getElementById("comment-form").addEventListener("submit", comentar)
+    document.getElementById("occurrence-form").addEventListener("submit", registrarOcorrencia)
+    seletorImagensOcorrencia = configurarSeletorImagens(
+        "occurrence-images",
+        "occurrence-image-preview",
+        "occurrence-image-message"
+    )
+    document.getElementById("ticket-image-modal-close").addEventListener("click", fecharModalImagem)
+    const modalImagem = document.getElementById("ticket-image-modal")
+    modalImagem.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            event.preventDefault()
+            fecharModalImagem()
+        }
+    })
+    modalImagem.addEventListener("click", function (event) {
+        if (event.target === event.currentTarget) {
+            fecharModalImagem()
+        }
+    })
 
     carregarChamado()
 })
@@ -19,11 +40,16 @@ document.addEventListener("DOMContentLoaded", function () {
 
 // Busca o chamado (com o histórico) e atualiza a tela inteira
 async function carregarChamado() {
+    urlsImagensCarregadas.forEach(function (url) {
+        URL.revokeObjectURL(url)
+    })
+    urlsImagensCarregadas.length = 0
+
     try {
         const chamado = await api("/tickets/" + idChamado)
 
         mostrarDados(chamado)
-        mostrarHistorico(chamado.history)
+        await mostrarHistorico(chamado.history)
         configurarAcoes(chamado)
     } catch (error) {
         document.getElementById("ticket-title").textContent = error.message
@@ -43,7 +69,9 @@ function mostrarDados(chamado) {
     escrever("ticket-requester", chamado.requester_name)
     escrever("ticket-assignee", chamado.technician_name || "Nenhum técnico ainda")
     escrever("ticket-category", rotulo(chamado.category))
-    escrever("ticket-priority", rotulo(chamado.priority))
+    const prioridade = document.getElementById("ticket-priority")
+    prioridade.textContent = rotulo(chamado.priority)
+    prioridade.className = "priority-badge priority-" + chamado.priority
     escrever("ticket-created", formatarData(chamado.created_at))
     escrever("ticket-finished", formatarData(chamado.finished_at))
 
@@ -57,7 +85,7 @@ function mostrarDados(chamado) {
     escrever("ticket-solution", chamado.solution || "")
 }
 
-function mostrarHistorico(historico) {
+async function mostrarHistorico(historico) {
     const lista = document.getElementById("ticket-history")
     const aviso = document.getElementById("history-state")
 
@@ -71,7 +99,7 @@ function mostrarHistorico(historico) {
 
     aviso.hidden = true
 
-    historico.forEach(function (item) {
+    for (const item of historico) {
         const linha = document.createElement("li")
         linha.className = "history-item"
 
@@ -85,8 +113,68 @@ function mostrarHistorico(historico) {
         data.textContent = formatarData(item.created_at)
 
         linha.append(autor, mensagem, data)
+
+        if (item.attachments && item.attachments.length > 0) {
+            const galeria = document.createElement("div")
+            galeria.className = "ticket-image-gallery"
+
+            const imagens = await Promise.all(item.attachments.map(async function (anexo) {
+                try {
+                    const blob = await apiArquivo(`/tickets/${idChamado}/attachments/${anexo.id}`)
+                    return { anexo, blob }
+                } catch (error) {
+                    return { anexo, error }
+                }
+            }))
+
+            imagens.forEach(function (resultado) {
+                if (resultado.error) {
+                    const falha = document.createElement("p")
+                    falha.className = "image-load-error"
+                    falha.textContent = `Não foi possível carregar ${resultado.anexo.original_name}: ${resultado.error.message}`
+                    galeria.appendChild(falha)
+                    return
+                }
+
+                const url = URL.createObjectURL(resultado.blob)
+                urlsImagensCarregadas.push(url)
+
+                const botaoImagem = document.createElement("button")
+                botaoImagem.className = "ticket-image-button"
+                botaoImagem.type = "button"
+                botaoImagem.setAttribute("aria-label", `Ampliar imagem ${resultado.anexo.original_name}`)
+                botaoImagem.addEventListener("click", function () {
+                    abrirModalImagem(url, resultado.anexo.original_name)
+                })
+
+                const imagem = document.createElement("img")
+                imagem.src = url
+                imagem.alt = resultado.anexo.original_name
+                imagem.loading = "lazy"
+
+                const nome = document.createElement("span")
+                nome.className = "ticket-image-name"
+                nome.textContent = resultado.anexo.original_name
+                botaoImagem.append(imagem, nome)
+                galeria.appendChild(botaoImagem)
+            })
+
+            linha.appendChild(galeria)
+        }
+
         lista.appendChild(linha)
-    })
+    }
+}
+
+function abrirModalImagem(url, nome) {
+    document.getElementById("ticket-image-modal-img").src = url
+    document.getElementById("ticket-image-modal-img").alt = nome
+    document.getElementById("ticket-image-modal-caption").textContent = nome
+    document.getElementById("ticket-image-modal").showModal()
+}
+
+function fecharModalImagem() {
+    document.getElementById("ticket-image-modal").close()
 }
 
 // ===== QUEM VÊ O QUÊ (as mesmas regras do backend) =====
@@ -103,6 +191,7 @@ function configurarAcoes(chamado) {
 
     // Painel de atendimento: só técnico e admin
     document.getElementById("ticket-controls").hidden = !(ehAdmin || ehTecnico)
+    document.getElementById("occurrence-section").hidden = !(ehAdmin || ehTecnico)
 
     // Botão Assumir: técnico ou admin, chamado não finalizado e que ainda não é dele
     document.getElementById("assume-ticket").hidden = !((ehAdmin || ehTecnico) && !estaFinalizado && !ehResponsavel)
@@ -183,4 +272,30 @@ function comentar(event) {
     const dados = { message: document.getElementById("comment").value.trim() }
 
     enviarAcao(`/tickets/${idChamado}/updates`, "POST", dados, "Comentário registrado!", event.target)
+}
+
+async function registrarOcorrencia(event) {
+    event.preventDefault()
+
+    const formulario = event.currentTarget
+    const botao = formulario.querySelector('button[type="submit"]')
+    const mensagem = document.getElementById("occurrence-message-status")
+    const dados = new FormData()
+    dados.append("message", document.getElementById("occurrence-message").value.trim())
+    seletorImagensOcorrencia.arquivos().forEach(function (imagem) {
+        dados.append("images", imagem)
+    })
+
+    botao.disabled = true
+    try {
+        await api(`/tickets/${idChamado}/occurrences`, "POST", dados)
+        formulario.reset()
+        seletorImagensOcorrencia.limpar()
+        await carregarChamado()
+        mostrarMensagem(mensagem, "Ocorrência registrada com sucesso.", false)
+    } catch (error) {
+        mostrarMensagem(mensagem, error.message, true)
+    } finally {
+        botao.disabled = false
+    }
 }

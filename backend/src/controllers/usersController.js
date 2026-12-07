@@ -30,6 +30,10 @@ function ehValorRepetido(error) {
     return error.code === "23505"
 }
 
+function ehUsuarioReferenciado(error) {
+    return error.code === "23503"
+}
+
 const usersController = {
 
     // Cadastro público: o visitante se cadastra SEMPRE como solicitante
@@ -135,6 +139,33 @@ const usersController = {
         } catch (error) {
             if (ehValorRepetido(error)) {
                 return reply.code(409).send({ message: "E-mail ou telefone já cadastrado." })
+            }
+            throw error
+        }
+    },
+
+    // Exclui um usuário sem chamados ou registros de histórico (só admin)
+    async delete(request, reply) {
+        const id = Number(request.params.id)
+
+        if (!Number.isInteger(id)) {
+            return reply.code(400).send({ message: "Número de usuário inválido." })
+        }
+        if (id === request.usuario.id) {
+            return reply.code(400).send({ message: "Você não pode excluir a própria conta." })
+        }
+
+        try {
+            const usuario = await usersRepository.delete(id)
+            if (!usuario) {
+                return reply.code(404).send({ message: "Usuário não encontrado." })
+            }
+            return { message: `${usuario.name} foi excluído.` }
+        } catch (error) {
+            if (ehUsuarioReferenciado(error)) {
+                return reply.code(409).send({
+                    message: "Não é possível excluir um usuário com chamados ou registros no histórico. Desative a conta."
+                })
             }
             throw error
         }

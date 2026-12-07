@@ -4,6 +4,7 @@ import authRoutes from "./routes/authRoutes.js"
 import ticketsRoutes from "./routes/ticketsRoutes.js"
 import usersRoutes from "./routes/usersRoutes.js"
 import fastifyStatic from "@fastify/static"
+import fastifyMultipart from "@fastify/multipart"
 import path from "node:path"
 
 const fastify = Fastify({
@@ -13,6 +14,16 @@ const fastify = Fastify({
 // Rota de teste, para saber se o servidor está no ar
 fastify.get("/teste", async () => {
     return { mensagem: "Servidor LiteDesk funcionando!" }
+})
+
+fastify.register(fastifyMultipart, {
+    limits: {
+        fieldSize: 50 * 1024,
+        fields: 4,
+        fileSize: 5 * 1024 * 1024,
+        files: 5,
+        parts: 9
+    }
 })
 
 // Registra as rotas de login com o prefixo /auth

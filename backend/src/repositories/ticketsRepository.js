@@ -139,7 +139,16 @@ const ticketsRepository = {
     // Lista o histórico de um chamado, com o nome de quem escreveu
     async getUpdates(ticketId) {
         return await db`
-            SELECT h.id, h.message, h.created_at, u.name AS author_name
+            SELECT h.id, h.message, h.created_at, u.name AS author_name,
+                   COALESCE((
+                       SELECT json_agg(json_build_object(
+                           'id', a.id,
+                           'original_name', a.original_name,
+                           'content_type', a.content_type
+                       ))
+                       FROM ticket_attachments a
+                       WHERE a.ticket_update_id = h.id
+                   ), '[]'::json) AS attachments
             FROM ticket_updates h
             JOIN users u ON u.id = h.user_id
             WHERE h.ticket_id = ${ticketId}
@@ -155,6 +164,79 @@ const ticketsRepository = {
             RETURNING *
         `
         return historico[0]
+    },
+
+    // Abre chamado, registra o histórico inicial e associa as imagens em uma operação
+    async postWithAttachments(title, description, category, priority, requesterId, attachments) {
+        const metadados = JSON.stringify(attachments)
+        const chamados = await db`
+            WITH novo_chamado AS (
+                INSERT INTO tickets (title, description, category, priority, requester_id)
+                VALUES (${title}, ${description}, ${category}, ${priority}, ${requesterId})
+                RETURNING *
+            ),
+            historico_inicial AS (
+                INSERT INTO ticket_updates (ticket_id, user_id, message)
+                SELECT id, ${requesterId}, 'Chamado aberto.'
+                FROM novo_chamado
+                RETURNING id
+            ),
+            anexos_inseridos AS (
+                INSERT INTO ticket_attachments
+                    (ticket_update_id, storage_name, original_name, content_type, file_size)
+                SELECT historico_inicial.id, anexo.storage_name, anexo.original_name,
+                       anexo.content_type, anexo.file_size
+                FROM historico_inicial
+                CROSS JOIN jsonb_to_recordset(${metadados}::jsonb) AS anexo(
+                    storage_name text,
+                    original_name text,
+                    content_type text,
+                    file_size integer
+                )
+                RETURNING id
+            )
+            SELECT novo_chamado.* FROM novo_chamado
+        `
+        return chamados[0]
+    },
+
+    // Registra uma ocorrência e associa as imagens à entrada correspondente do histórico
+    async postUpdateWithAttachments(ticketId, userId, message, attachments) {
+        const metadados = JSON.stringify(attachments)
+        const historico = await db`
+            WITH nova_ocorrencia AS (
+                INSERT INTO ticket_updates (ticket_id, user_id, message)
+                VALUES (${ticketId}, ${userId}, ${message})
+                RETURNING *
+            ),
+            anexos_inseridos AS (
+                INSERT INTO ticket_attachments
+                    (ticket_update_id, storage_name, original_name, content_type, file_size)
+                SELECT nova_ocorrencia.id, anexo.storage_name, anexo.original_name,
+                       anexo.content_type, anexo.file_size
+                FROM nova_ocorrencia
+                CROSS JOIN jsonb_to_recordset(${metadados}::jsonb) AS anexo(
+                    storage_name text,
+                    original_name text,
+                    content_type text,
+                    file_size integer
+                )
+                RETURNING id
+            )
+            SELECT nova_ocorrencia.* FROM nova_ocorrencia
+        `
+        return historico[0]
+    },
+
+    // Busca um anexo garantindo que pertence ao chamado autorizado
+    async getAttachmentById(ticketId, attachmentId) {
+        const anexos = await db`
+            SELECT a.id, a.storage_name, a.original_name, a.content_type
+            FROM ticket_attachments a
+            JOIN ticket_updates h ON h.id = a.ticket_update_id
+            WHERE h.ticket_id = ${ticketId} AND a.id = ${attachmentId}
+        `
+        return anexos[0]
     }
 }
 

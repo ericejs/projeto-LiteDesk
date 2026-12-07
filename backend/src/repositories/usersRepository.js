@@ -77,6 +77,16 @@ const usersRepository = {
             RETURNING id, name, cpf, email, phone, role, active, created_at
         `
         return usuarios[0]
+    },
+
+    // Exclui um usuário que não tenha referências em chamados ou históricos
+    async delete(id) {
+        const usuarios = await db`
+            DELETE FROM users
+            WHERE id = ${id}
+            RETURNING id, name
+        `
+        return usuarios[0]
     }
 }
 
