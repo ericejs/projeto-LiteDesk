@@ -1,6 +1,65 @@
 // APP.JS: funções usadas por TODAS as telas.
 // Cada HTML carrega este arquivo ANTES do JS da própria tela.
 
+const CHAVE_TEMA = "litedesk-theme"
+
+function aplicarTema(tema) {
+    const temaAplicado = tema === "dark" ? "dark" : "light"
+    document.documentElement.dataset.theme = temaAplicado
+    const botao = document.getElementById("theme-toggle")
+    if (botao) {
+        const escuro = temaAplicado === "dark"
+        botao.textContent = escuro ? "☀ Tema claro" : "☾ Tema escuro"
+        botao.setAttribute("aria-label", escuro ? "Ativar tema claro" : "Ativar tema escuro")
+        botao.setAttribute("aria-pressed", String(escuro))
+    }
+}
+
+function configurarTema() {
+    let temaSalvo = "light"
+    try {
+        temaSalvo = localStorage.getItem(CHAVE_TEMA) || "light"
+    } catch (error) {
+        // O tema continua funcionando durante esta visita se o armazenamento estiver bloqueado.
+    }
+    aplicarTema(temaSalvo)
+
+    const botao = document.createElement("button")
+    botao.id = "theme-toggle"
+    botao.className = "theme-toggle"
+    botao.type = "button"
+    botao.addEventListener("click", function () {
+        const proximoTema = document.documentElement.dataset.theme === "dark" ? "light" : "dark"
+        try {
+            localStorage.setItem(CHAVE_TEMA, proximoTema)
+        } catch (error) {
+            // A troca ainda vale para a página atual.
+        }
+        aplicarTema(proximoTema)
+    })
+
+    const topbar = document.querySelector(".topbar")
+    if (topbar) {
+        const acoes = document.createElement("div")
+        acoes.className = "topbar-actions"
+        const nomeUsuario = document.getElementById("usuario-logado")
+        if (nomeUsuario && nomeUsuario.textContent) acoes.appendChild(nomeUsuario)
+        acoes.appendChild(botao)
+        topbar.appendChild(acoes)
+    } else {
+        botao.classList.add("theme-toggle-floating")
+        document.body.appendChild(botao)
+    }
+    aplicarTema(document.documentElement.dataset.theme)
+}
+
+// Define o tema antes de montar as telas para evitar um flash no tema incorreto.
+try {
+    aplicarTema(localStorage.getItem(CHAVE_TEMA) || "light")
+} catch (error) {
+    aplicarTema("light")
+}
+
 // ===== USUÁRIO LOGADO =====
 
 // Guarda o token e os dados do usuário no navegador
@@ -324,3 +383,4 @@ function montarMenu() {
 // Roda o montarMenu quando o HTML terminar de carregar
 document.addEventListener("DOMContentLoaded", montarMenu)
 document.addEventListener("DOMContentLoaded", configurarAlternanciaSenha)
+document.addEventListener("DOMContentLoaded", configurarTema)

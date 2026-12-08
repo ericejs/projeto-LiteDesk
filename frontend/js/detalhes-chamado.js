@@ -6,6 +6,7 @@ const usuarioLogado = exigirLogin()
 const idChamado = new URLSearchParams(window.location.search).get("id")
 const urlsImagensCarregadas = []
 let seletorImagensOcorrencia
+let chamadoAtual
 
 document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("assume-ticket").addEventListener("click", assumirChamado)
@@ -14,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("reopen-form").addEventListener("submit", reabrirChamado)
     document.getElementById("comment-form").addEventListener("submit", comentar)
     document.getElementById("occurrence-form").addEventListener("submit", registrarOcorrencia)
+    document.getElementById("export-final-ticket").addEventListener("click", exportarPdfChamado)
     seletorImagensOcorrencia = configurarSeletorImagens(
         "occurrence-images",
         "occurrence-image-preview",
@@ -47,8 +49,10 @@ async function carregarChamado() {
 
     try {
         const chamado = await api("/tickets/" + idChamado)
+        chamadoAtual = chamado
 
         mostrarDados(chamado)
+        mostrarRelatorioFinalizado(chamado)
         await mostrarHistorico(chamado.history)
         configurarAcoes(chamado)
     } catch (error) {
@@ -85,6 +89,16 @@ function mostrarDados(chamado) {
     escrever("ticket-solution", chamado.solution || "")
 }
 
+function mostrarRelatorioFinalizado(chamado) {
+    const painel = document.getElementById("closed-report-panel")
+    const relatorio = [...chamado.history].reverse().find((item) => item.kind === "ocorrencia")
+    painel.hidden = chamado.status !== "finalizado"
+    escrever(
+        "closed-report-content",
+        relatorio ? relatorio.message : "Nenhum relatório/troubleshoot foi registrado para este chamado."
+    )
+}
+
 async function mostrarHistorico(historico) {
     const lista = document.getElementById("ticket-history")
     const aviso = document.getElementById("history-state")
@@ -105,6 +119,14 @@ async function mostrarHistorico(historico) {
 
         const autor = document.createElement("strong")
         autor.textContent = item.author_name
+        linha.appendChild(autor)
+
+        if (item.kind === "ocorrencia") {
+            const tipo = document.createElement("span")
+            tipo.className = "history-kind"
+            tipo.textContent = "Relatório/troubleshoot"
+            linha.appendChild(tipo)
+        }
 
         const mensagem = document.createElement("p")
         mensagem.textContent = item.message
@@ -112,7 +134,7 @@ async function mostrarHistorico(historico) {
         const data = document.createElement("time")
         data.textContent = formatarData(item.created_at)
 
-        linha.append(autor, mensagem, data)
+        linha.append(mensagem, data)
 
         if (item.attachments && item.attachments.length > 0) {
             const galeria = document.createElement("div")
@@ -183,33 +205,90 @@ function configurarAcoes(chamado) {
     const ehAdmin = usuarioLogado.role === "admin"
     const ehTecnico = usuarioLogado.role === "tecnico"
     const ehResponsavel = chamado.technician_id === usuarioLogado.id
-    const ehQuemAbriu = chamado.requester_id === usuarioLogado.id
     const estaFinalizado = chamado.status === "finalizado"
 
-    // Pode mudar status/prioridade e registrar solução
-    const podeAlterar = ehAdmin || (ehTecnico && ehResponsavel)
+    // Só admin pode editar um chamado finalizado; técnicos operam apenas chamados ativos.
+    const podeAlterar = ehAdmin || (ehTecnico && ehResponsavel && !estaFinalizado)
 
     // Painel de atendimento: só técnico e admin
-    document.getElementById("ticket-controls").hidden = !(ehAdmin || ehTecnico)
-    document.getElementById("occurrence-section").hidden = !(ehAdmin || ehTecnico)
+    document.getElementById("ticket-controls").hidden = !(ehAdmin || (ehTecnico && !estaFinalizado))
+    document.getElementById("occurrence-section").hidden = !(ehAdmin || ehTecnico) || estaFinalizado
+    document.getElementById("export-final-ticket").hidden = ehAdmin || !estaFinalizado
 
     // Botão Assumir: técnico ou admin, chamado não finalizado e que ainda não é dele
     document.getElementById("assume-ticket").hidden = !((ehAdmin || ehTecnico) && !estaFinalizado && !ehResponsavel)
 
-    // Status e prioridade: só quem pode alterar
+    // Técnico pode mudar o status; prioridade fica disponível apenas ao admin.
     document.getElementById("control-fields").hidden = !podeAlterar
+    document.getElementById("control-priority-field").hidden = !ehAdmin || estaFinalizado
+    document.getElementById("control-fields").classList.toggle("single-field", ehTecnico)
     document.getElementById("update-ticket").hidden = !podeAlterar
     document.getElementById("assume-note").hidden = podeAlterar
 
     // Os selects começam com os valores atuais do chamado
     document.getElementById("control-status").value = chamado.status
     document.getElementById("control-priority").value = chamado.priority
+    const opcaoFinalizado = document.querySelector('#control-status option[value="finalizado"]')
+    opcaoFinalizado.hidden = ehTecnico && !estaFinalizado
+    opcaoFinalizado.disabled = ehTecnico && !estaFinalizado
 
     // Registrar solução: quem pode alterar, e o chamado ainda não finalizado
     document.getElementById("solution-section").hidden = !(podeAlterar && !estaFinalizado)
 
-    // Reabrir: quem abriu, e o chamado finalizado
-    document.getElementById("reopen-section").hidden = !(ehQuemAbriu && estaFinalizado)
+    // Chamados finalizados não exibem a ação de reabertura para solicitantes ou técnicos.
+    document.getElementById("reopen-section").hidden = true
+}
+
+function exportarPdfChamado() {
+    const chamado = chamadoAtual
+    if (!chamado || chamado.status !== "finalizado" || usuarioLogado.role === "admin") return
+
+    const janela = window.open("", "_blank")
+    if (!janela) {
+        mostrarMensagem(document.getElementById("action-message"), "Permita a abertura da janela do relatório para salvar em PDF.", true)
+        return
+    }
+
+    const escaparHtml = function (valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, function (caractere) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[caractere]
+        })
+    }
+    const relatorio = [...chamado.history].reverse().find((item) => item.kind === "ocorrencia")
+    const historico = chamado.history.map((item) => `
+      <li><strong>${escaparHtml(item.author_name)}</strong>${item.kind === "ocorrencia" ? " · Relatório/troubleshoot" : ""}
+      <p>${escaparHtml(item.message)}</p><time>${escaparHtml(formatarData(item.created_at))}</time></li>
+    `).join("")
+    const conteudo = `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório ${escaparHtml(numeroChamado(chamado.id))}</title>
+<style>
+  *{box-sizing:border-box}body{max-width:900px;margin:36px auto;padding:0 24px;color:#292b2d;font:13px Arial,sans-serif}
+  h1{margin:0 0 6px;font-size:24px}.muted{margin:0 0 20px;color:#666}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .item{padding:11px;border:1px solid #ddd;border-radius:5px}.item span{display:block;margin-bottom:5px;color:#666;font-size:11px}
+  h2{margin:24px 0 9px;font-size:16px}.text{padding:12px;border:1px solid #ddd;border-radius:5px;white-space:pre-wrap;line-height:1.5}
+  ol{padding:0;list-style:none}li{padding:12px 0;border-top:1px solid #ddd}li p{margin:6px 0}time{color:#666;font-size:11px}
+  @page{size:A4;margin:16mm}@media print{body{margin:0 auto;padding:0}}
+</style></head><body>
+<h1>Relatório do chamado ${escaparHtml(numeroChamado(chamado.id))}</h1><p class="muted">${escaparHtml(chamado.title)}</p>
+<div class="grid">
+  <div class="item"><span>Solicitante</span>${escaparHtml(chamado.requester_name)}</div>
+  <div class="item"><span>Técnico responsável</span>${escaparHtml(chamado.technician_name || "Sem responsável")}</div>
+  <div class="item"><span>Categoria</span>${escaparHtml(rotulo(chamado.category))}</div>
+  <div class="item"><span>Prioridade</span>${escaparHtml(rotulo(chamado.priority))}</div>
+  <div class="item"><span>Abertura</span>${escaparHtml(formatarData(chamado.created_at))}</div>
+  <div class="item"><span>Finalização</span>${escaparHtml(formatarData(chamado.finished_at))}</div>
+</div>
+<h2>Descrição</h2><div class="text">${escaparHtml(chamado.description)}</div>
+<h2>Relatório/troubleshoot</h2><div class="text">${escaparHtml(relatorio?.message || "Nenhum relatório/troubleshoot registrado.")}</div>
+<h2>Solução</h2><div class="text">${escaparHtml(chamado.solution || "Sem solução registrada.")}</div>
+<h2>Histórico</h2><ol>${historico}</ol>
+</body></html>`
+
+    janela.document.open()
+    janela.document.write(conteudo)
+    janela.document.close()
+    janela.focus()
+    janela.print()
 }
 
 // ===== AÇÕES =====
@@ -242,9 +321,9 @@ function assumirChamado() {
 function atualizarChamado(event) {
     event.preventDefault()
 
-    const dados = {
-        status: document.getElementById("control-status").value,
-        priority: document.getElementById("control-priority").value
+    const dados = { status: document.getElementById("control-status").value }
+    if (usuarioLogado.role === "admin") {
+        dados.priority = document.getElementById("control-priority").value
     }
 
     enviarAcao(`/tickets/${idChamado}`, "PUT", dados, "Chamado atualizado!")
@@ -280,8 +359,15 @@ async function registrarOcorrencia(event) {
     const formulario = event.currentTarget
     const botao = formulario.querySelector('button[type="submit"]')
     const mensagem = document.getElementById("occurrence-message-status")
+    const descricao = document.getElementById("occurrence-message").value.trim()
+    if (Array.from(descricao).length < 20) {
+        mostrarMensagem(mensagem, "Descreva o problema com pelo menos 20 caracteres.", true)
+        document.getElementById("occurrence-message").focus()
+        return
+    }
+
     const dados = new FormData()
-    dados.append("message", document.getElementById("occurrence-message").value.trim())
+    dados.append("message", descricao)
     seletorImagensOcorrencia.arquivos().forEach(function (imagem) {
         dados.append("images", imagem)
     })

@@ -1,7 +1,7 @@
 // CONTROLLERS conferem os dados e aplicam as regras.
 // SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
 
-import ticketsRepository from "../repositories/ticketsRepository.js"
+import ticketsRepository, { MARCADOR_RELATORIO_TROUBLESHOOT } from "../repositories/ticketsRepository.js"
 import { lerImagem, removerImagens, salvarImagens } from "../services/ticketAttachmentsService.js"
 
 // Valores aceitos (os mesmos do CHECK no schema.sql)
@@ -95,6 +95,39 @@ const ticketsController = {
         return await ticketsRepository.getByRequester(usuario.id)
     },
 
+    // Retorna os chamados visíveis ao usuário e métricas de atendimento.
+    async getReport(request) {
+        const usuario = request.usuario
+        const tickets = await ticketsRepository.getReportData(usuario.role, usuario.id)
+        const firstResponseMinutes = []
+        const resolutionMinutes = []
+
+        for (const ticket of tickets) {
+            const createdAt = new Date(ticket.created_at).getTime()
+            if (ticket.first_response_at) {
+                firstResponseMinutes.push((new Date(ticket.first_response_at).getTime() - createdAt) / 60000)
+            }
+            if (ticket.finished_at) {
+                resolutionMinutes.push((new Date(ticket.finished_at).getTime() - createdAt) / 60000)
+            }
+        }
+
+        const media = (valores) => valores.length
+            ? valores.reduce((total, valor) => total + valor, 0) / valores.length
+            : null
+
+        return {
+            tickets,
+            metrics: {
+                total: tickets.length,
+                firstResponseCount: firstResponseMinutes.length,
+                averageFirstResponseMinutes: media(firstResponseMinutes),
+                resolvedCount: resolutionMinutes.length,
+                averageResolutionMinutes: media(resolutionMinutes)
+            }
+        }
+    },
+
     // Mostra um chamado com o histórico
     async getById(request, reply) {
         const { chamado, erro, aviso } = await buscaChamado(request)
@@ -173,7 +206,7 @@ const ticketsController = {
             .send(imagem)
     },
 
-    // Altera status e prioridade (só técnico e admin)
+    // Técnico altera status; prioridade só pode ser alterada pelo administrador.
     async put(request, reply) {
         if (!ehTecnicoOuAdmin(request.usuario)) {
             return reply.code(403).send({ message: "Apenas técnicos e administradores podem alterar o chamado." })
@@ -181,7 +214,8 @@ const ticketsController = {
 
         const { status, priority } = request.body || {}
 
-        if (!STATUS.includes(status) || !PRIORIDADES.includes(priority)) {
+        const ehAdmin = request.usuario.role === "admin"
+        if (!STATUS.includes(status) || (ehAdmin && !PRIORIDADES.includes(priority))) {
             return reply.code(400).send({ message: "Status ou prioridade inválidos." })
         }
 
@@ -190,15 +224,38 @@ const ticketsController = {
             return reply.code(erro).send({ message: aviso })
         }
 
+        if (chamado.status === "finalizado" && priority !== undefined && priority !== chamado.priority) {
+            return reply.code(403).send({ message: "A prioridade não pode ser alterada após a finalização." })
+        }
+
         // Técnico precisa assumir o chamado antes de alterá-lo
         if (request.usuario.role === "tecnico" && chamado.technician_id !== request.usuario.id) {
             return reply.code(403).send({ message: "Assuma o chamado antes de alterá-lo." })
         }
 
+        if (!ehAdmin && priority !== undefined && priority !== chamado.priority) {
+            return reply.code(403).send({ message: "Apenas administradores podem alterar a prioridade do chamado." })
+        }
+
+        if (!ehAdmin && chamado.status === "finalizado") {
+            return reply.code(403).send({ message: "Somente administradores podem alterar chamados finalizados." })
+        }
+
+        if (!ehAdmin && status === "finalizado") {
+            const temRelatorio = await ticketsRepository.hasOccurrence(chamado.id, request.usuario.id)
+            if (!temRelatorio) {
+                return reply.code(400).send({
+                    message: "Antes de finalizar, registre um relatório/troubleshoot com pelo menos 20 caracteres."
+                })
+            }
+        }
+
         // Finalizado guarda a data (mantém a antiga se já estava finalizado). Outros status apagam a data.
         const finishedAt = status === "finalizado" ? (chamado.finished_at || new Date()) : null
 
-        const atualizado = await ticketsRepository.put(chamado.id, status, priority, finishedAt)
+        const atualizado = ehAdmin
+            ? await ticketsRepository.put(chamado.id, status, priority, finishedAt)
+            : await ticketsRepository.putStatus(chamado.id, status, finishedAt)
 
         // Registra no histórico apenas o que mudou
         if (status !== chamado.status) {
@@ -208,7 +265,7 @@ const ticketsController = {
                 `Status alterado de ${NOMES_STATUS[chamado.status]} para ${NOMES_STATUS[status]}.`
             )
         }
-        if (priority !== chamado.priority) {
+        if (ehAdmin && priority !== chamado.priority) {
             await ticketsRepository.postUpdate(
                 chamado.id,
                 request.usuario.id,
@@ -236,7 +293,11 @@ const ticketsController = {
 
         const atualizado = await ticketsRepository.assume(chamado.id, request.usuario.id)
 
-        await ticketsRepository.postUpdate(chamado.id, request.usuario.id, "Assumiu o chamado.")
+        // A atribuição é condicional no banco: outra pessoa pode ter assumido
+        // o chamado desde a consulta acima.
+        if (!atualizado) {
+            return reply.code(409).send({ message: "Este chamado já foi assumido por outro técnico." })
+        }
 
         return atualizado
     },
@@ -247,6 +308,9 @@ const ticketsController = {
 
         if (!message || !message.trim()) {
             return reply.code(400).send({ message: "Escreva uma mensagem." })
+        }
+        if (message.trim().startsWith(MARCADOR_RELATORIO_TROUBLESHOOT)) {
+            return reply.code(400).send({ message: "Esse identificador é reservado para relatórios/troubleshoot." })
         }
 
         const { chamado, erro, aviso } = await buscaChamado(request)
@@ -266,13 +330,17 @@ const ticketsController = {
         }
 
         const { message } = body
-        if (!message || !message.trim()) {
-            return reply.code(400).send({ message: "Descreva a ocorrência." })
+        if (typeof message !== "string" || Array.from(message.trim()).length < 20) {
+            return reply.code(400).send({ message: "Descreva o problema com pelo menos 20 caracteres." })
         }
 
         const { chamado, erro, aviso } = await buscaChamado(request)
         if (erro) {
             return reply.code(erro).send({ message: aviso })
+        }
+
+        if (chamado.status === "finalizado") {
+            return reply.code(400).send({ message: "Chamados finalizados não aceitam novos relatórios/troubleshoot." })
         }
 
         const item = images.length > 0
@@ -284,7 +352,7 @@ const ticketsController = {
                     anexos
                 )
             )
-            : await ticketsRepository.postUpdate(chamado.id, request.usuario.id, message.trim())
+            : await ticketsRepository.postUpdate(chamado.id, request.usuario.id, message.trim(), "ocorrencia")
 
         return reply.code(201).send(item)
     },
@@ -306,6 +374,22 @@ const ticketsController = {
             return reply.code(erro).send({ message: aviso })
         }
 
+        if (chamado.status === "finalizado") {
+            return reply.code(400).send({ message: "O chamado já está finalizado. Somente o administrador pode alterar seu status." })
+        }
+
+        if (request.usuario.role === "tecnico") {
+            if (chamado.technician_id !== request.usuario.id) {
+                return reply.code(403).send({ message: "Assuma o chamado antes de registrar a solução." })
+            }
+            const temRelatorio = await ticketsRepository.hasOccurrence(chamado.id, request.usuario.id)
+            if (!temRelatorio) {
+                return reply.code(400).send({
+                    message: "Antes de finalizar, registre um relatório/troubleshoot com pelo menos 20 caracteres."
+                })
+            }
+        }
+
         const atualizado = await ticketsRepository.putSolution(chamado.id, solution.trim())
 
         await ticketsRepository.postUpdate(
@@ -317,8 +401,12 @@ const ticketsController = {
         return atualizado
     },
 
-    // Solicitante reabre um chamado finalizado
+    // Apenas o administrador reabre um chamado finalizado.
     async reopen(request, reply) {
+        if (request.usuario.role !== "admin") {
+            return reply.code(403).send({ message: "Somente administradores podem reabrir chamados finalizados." })
+        }
+
         const { reason } = request.body || {}
 
         if (!reason || !reason.trim()) {
@@ -328,10 +416,6 @@ const ticketsController = {
         const { chamado, erro, aviso } = await buscaChamado(request)
         if (erro) {
             return reply.code(erro).send({ message: aviso })
-        }
-
-        if (chamado.requester_id !== request.usuario.id) {
-            return reply.code(403).send({ message: "Apenas quem abriu o chamado pode reabri-lo." })
         }
 
         if (chamado.status !== "finalizado") {

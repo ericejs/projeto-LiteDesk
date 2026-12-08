@@ -70,6 +70,30 @@
 
         <p class="empty-state" id="dashboard-state">Carregando indicadores...</p>
 
+        <section class="report-section" aria-labelledby="report-title">
+          <div class="report-heading">
+            <div>
+              <h2 id="report-title">Relatórios de atendimento</h2>
+              <p class="muted">Tempos médios dos chamados que você pode consultar.</p>
+            </div>
+            <button class="button button-secondary" id="export-report" type="button" hidden disabled>Exportar PDF completo</button>
+          </div>
+          <div class="report-metrics-grid">
+            <article class="metric report-metric">
+              <div class="metric-top"><span>Até o primeiro atendimento</span></div>
+              <p class="metric-value" id="average-first-response">—</p>
+              <p class="metric-note" id="first-response-count">Calculando...</p>
+            </article>
+            <article class="metric report-metric">
+              <div class="metric-top"><span>Até a resolução</span></div>
+              <p class="metric-value" id="average-resolution">—</p>
+              <p class="metric-note" id="resolution-count">Calculando...</p>
+            </article>
+          </div>
+          <p class="report-footnote">Primeiro atendimento considera o primeiro registro de assunção do chamado. A resolução considera a data de finalização. O PDF inclui todos os chamados disponíveis para seu perfil, independente dos filtros da tabela.</p>
+          <p class="form-message" id="report-state" role="status" aria-live="polite"></p>
+        </section>
+
         <section class="dashboard-tickets" aria-labelledby="dashboard-tickets-title">
           <div class="section-heading">
             <div>

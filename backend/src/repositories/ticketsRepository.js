@@ -4,6 +4,8 @@
 import "dotenv/config"
 import { neon } from "@neondatabase/serverless"
 
+export const MARCADOR_RELATORIO_TROUBLESHOOT = "[[LITEDESK_REPORT_TROUBLESHOOT]] "
+
 const dataBaseUrl = process.env.DATABASE_URL
 
 if (!dataBaseUrl) {
@@ -54,6 +56,42 @@ const ticketsRepository = {
         `
     },
 
+    // Dados autorizados para relatórios, incluindo a primeira assunção registrada.
+    async getReportData(role, userId) {
+        const isAdmin = role === "admin"
+        const isTechnician = role === "tecnico"
+        return await db`
+            SELECT t.*, r.name AS requester_name, tec.name AS technician_name,
+                   (
+                       SELECT MIN(h.created_at)
+                       FROM ticket_updates h
+                       WHERE h.ticket_id = t.id
+                         AND h.message = 'Assumiu o chamado.'
+                   ) AS first_response_at,
+                   (
+                       SELECT substring(h.message FROM char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ') + 1)
+                       FROM ticket_updates h
+                       WHERE h.ticket_id = t.id
+                         AND left(h.message, char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ')) = '[[LITEDESK_REPORT_TROUBLESHOOT]] '
+                       ORDER BY h.created_at DESC
+                       LIMIT 1
+                   ) AS troubleshoot_report
+            FROM tickets t
+            JOIN users r ON r.id = t.requester_id
+            LEFT JOIN users tec ON tec.id = t.technician_id
+            WHERE ${isAdmin}
+               OR t.requester_id = ${userId}
+               OR (
+                    ${isTechnician}
+                    AND (
+                        t.technician_id = ${userId}
+                        OR (t.technician_id IS NULL AND t.status = 'aberto')
+                    )
+               )
+            ORDER BY t.created_at DESC
+        `
+    },
+
     // Busca um chamado pelo id
     async getById(id) {
         const chamados = await db`
@@ -91,16 +129,42 @@ const ticketsRepository = {
         return chamados[0]
     },
 
-    // Técnico assume o chamado
-    async assume(id, technicianId) {
+    // Altera o status sem tocar na prioridade (para atualizações do técnico).
+    async putStatus(id, status, finishedAt) {
         const chamados = await db`
             UPDATE tickets
             SET
-                technician_id = ${technicianId},
-                status = 'em_atendimento',
+                status = ${status},
+                finished_at = ${finishedAt},
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ${id}
             RETURNING *
+        `
+        return chamados[0]
+    },
+
+    // Técnico assume o chamado
+    async assume(id, technicianId) {
+        const chamados = await db`
+            WITH chamado_assumido AS (
+                UPDATE tickets
+                SET
+                    technician_id = ${technicianId},
+                    status = 'em_atendimento',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ${id}
+                  AND status <> 'finalizado'
+                  AND (technician_id IS NULL OR technician_id = ${technicianId})
+                RETURNING *
+            ), historico AS (
+                INSERT INTO ticket_updates (ticket_id, user_id, message)
+                SELECT id, ${technicianId}, 'Assumiu o chamado.'
+                FROM chamado_assumido
+                RETURNING ticket_id
+            )
+            SELECT chamado_assumido.*
+            FROM chamado_assumido
+            JOIN historico ON historico.ticket_id = chamado_assumido.id
         `
         return chamados[0]
     },
@@ -139,7 +203,18 @@ const ticketsRepository = {
     // Lista o histórico de um chamado, com o nome de quem escreveu
     async getUpdates(ticketId) {
         return await db`
-            SELECT h.id, h.message, h.created_at, u.name AS author_name,
+            SELECT h.id,
+                   CASE
+                       WHEN left(h.message, char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ')) = '[[LITEDESK_REPORT_TROUBLESHOOT]] '
+                       THEN substring(h.message FROM char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ') + 1)
+                       ELSE h.message
+                   END AS message,
+                   CASE
+                       WHEN left(h.message, char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ')) = '[[LITEDESK_REPORT_TROUBLESHOOT]] '
+                       THEN 'ocorrencia'
+                       ELSE 'comentario'
+                   END AS kind,
+                   h.created_at, u.name AS author_name,
                    COALESCE((
                        SELECT json_agg(json_build_object(
                            'id', a.id,
@@ -157,13 +232,30 @@ const ticketsRepository = {
     },
 
     // Adiciona uma mensagem ao histórico
-    async postUpdate(ticketId, userId, message) {
+    async postUpdate(ticketId, userId, message, kind = "comentario") {
+        const mensagemSalva = kind === "ocorrencia"
+            ? `${MARCADOR_RELATORIO_TROUBLESHOOT}${message}`
+            : message
         const historico = await db`
             INSERT INTO ticket_updates (ticket_id, user_id, message)
-            VALUES (${ticketId}, ${userId}, ${message})
+            VALUES (${ticketId}, ${userId}, ${mensagemSalva})
             RETURNING *
         `
         return historico[0]
+    },
+
+    async hasOccurrence(ticketId, technicianId) {
+        const resultado = await db`
+            SELECT EXISTS (
+                SELECT 1
+                FROM ticket_updates
+                WHERE ticket_id = ${ticketId}
+                  AND user_id = ${technicianId}
+                  AND left(message, char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ')) = '[[LITEDESK_REPORT_TROUBLESHOOT]] '
+                  AND char_length(btrim(substring(message FROM char_length('[[LITEDESK_REPORT_TROUBLESHOOT]] ') + 1))) >= 20
+            ) AS has_occurrence
+        `
+        return resultado[0].has_occurrence
     },
 
     // Abre chamado, registra o histórico inicial e associa as imagens em uma operação
@@ -203,10 +295,11 @@ const ticketsRepository = {
     // Registra uma ocorrência e associa as imagens à entrada correspondente do histórico
     async postUpdateWithAttachments(ticketId, userId, message, attachments) {
         const metadados = JSON.stringify(attachments)
+        const mensagemSalva = `${MARCADOR_RELATORIO_TROUBLESHOOT}${message}`
         const historico = await db`
             WITH nova_ocorrencia AS (
                 INSERT INTO ticket_updates (ticket_id, user_id, message)
-                VALUES (${ticketId}, ${userId}, ${message})
+                VALUES (${ticketId}, ${userId}, ${mensagemSalva})
                 RETURNING *
             ),
             anexos_inseridos AS (

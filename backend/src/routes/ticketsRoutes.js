@@ -82,6 +82,11 @@ export default async function ticketsRoutes(fastify) {
         return await ticketsController.get(request)
     })
 
+    // GET /tickets/report → dados e métricas dos chamados visíveis ao perfil
+    fastify.get("/report", async (request) => {
+        return await ticketsController.getReport(request)
+    })
+
     // GET /tickets/5/attachments/10 → envia uma imagem se o usuário puder ver o chamado
     fastify.get("/:id/attachments/:attachmentId", async (request, reply) => {
         return await ticketsController.getAttachment(request, reply)

@@ -66,6 +66,9 @@ CREATE TABLE ticket_attachments (
 CREATE INDEX idx_ticket_attachments_update
 ON ticket_attachments(ticket_update_id);
 
+CREATE INDEX idx_ticket_updates_ticket_message_created
+ON ticket_updates(ticket_id, message, created_at);
+
 -- 5. ÍNDICES
 -- Melhoram o desempenho de consultas frequentes.
 /*

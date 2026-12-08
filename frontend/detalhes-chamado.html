@@ -38,13 +38,16 @@
       <section class="page-content detail-page">
 
         <!-- CABEÇALHO -->
-        <div class="page-heading">
+        <div class="page-heading detail-panel ticket-heading-panel">
           <div>
             <p class="eyebrow">ATENDIMENTO · <span id="ticket-number">Chamado</span></p>
             <h1 id="ticket-title">Carregando...</h1>
             <p class="muted" id="ticket-description"></p>
           </div>
-          <span class="status-badge" id="ticket-status">—</span>
+          <div class="ticket-heading-actions">
+            <span class="status-badge" id="ticket-status">—</span>
+            <button class="button button-secondary" id="export-final-ticket" type="button" hidden>Exportar PDF</button>
+          </div>
         </div>
 
         <!-- MENSAGEM DAS AÇÕES (verde ou vermelha) -->
@@ -69,10 +72,15 @@
           <p id="ticket-solution"></p>
         </section>
 
+        <section class="detail-panel" id="closed-report-panel" hidden>
+          <h2>Relatório/troubleshoot</h2>
+          <p class="closed-report-text" id="closed-report-content"></p>
+        </section>
+
         <!-- AÇÕES DO TÉCNICO / ADMIN -->
         <form class="detail-panel" id="ticket-controls" hidden>
           <h2>Ações do atendimento</h2>
-          <p class="muted" id="assume-note">Assuma o chamado para alterar o status, a prioridade e registrar a solução.</p>
+          <p class="muted" id="assume-note">Assuma o chamado para alterar o status e registrar a solução.</p>
 
           <div class="field-grid" id="control-fields">
             <div class="field">
@@ -84,7 +92,7 @@
                 <option value="finalizado">Finalizado</option>
               </select>
             </div>
-            <div class="field">
+            <div class="field" id="control-priority-field">
               <label for="control-priority">Prioridade</label>
               <select id="control-priority">
                 <option value="baixa">Baixa</option>
@@ -107,7 +115,7 @@
             <div class="field">
               <label for="solution">Solução</label>
               <textarea id="solution" rows="3" placeholder="Descreva o que foi feito para resolver" required></textarea>
-              <small>Ao registrar a solução, o chamado é finalizado.</small>
+              <small>Ao registrar a solução, o chamado é finalizado. Técnicos precisam registrar antes um relatório/troubleshoot com pelo menos 20 caracteres.</small>
             </div>
             <div class="form-actions">
               <button class="button button-primary" type="submit">Registrar solução e finalizar</button>
@@ -130,12 +138,13 @@
         </section>
 
         <section class="detail-panel" id="occurrence-section" hidden>
-          <h2>Registrar ocorrência de campo</h2>
-          <p class="muted">Descreva o que encontrou no atendimento e, se necessário, anexe fotos.</p>
+          <h2>Relatório/troubleshoot</h2>
+          <p class="muted">Descreva o problema encontrado. O relato deve ter pelo menos 20 caracteres; as imagens são opcionais.</p>
           <form id="occurrence-form">
             <div class="field">
-              <label for="occurrence-message">Descrição da ocorrência</label>
-              <textarea id="occurrence-message" rows="3" placeholder="Registre o que foi encontrado ou realizado" required></textarea>
+              <label for="occurrence-message">Descrição do problema</label>
+              <textarea id="occurrence-message" rows="3" minlength="20" aria-describedby="occurrence-message-help" placeholder="Descreva o problema encontrado no atendimento" required></textarea>
+              <small id="occurrence-message-help">Mínimo de 20 caracteres.</small>
             </div>
             <div class="field">
               <label for="occurrence-images">Fotos da ocorrência (opcional)</label>
@@ -146,7 +155,7 @@
             </div>
             <div class="form-actions">
               <p class="form-message" id="occurrence-message-status" role="status" aria-live="polite"></p>
-              <button class="button button-primary" type="submit">Registrar ocorrência</button>
+              <button class="button button-primary" type="submit">Registrar relatório</button>
             </div>
           </form>
         </section>
