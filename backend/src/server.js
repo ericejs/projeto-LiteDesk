@@ -1,4 +1,6 @@
 // SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
+import "dotenv/config"
+
 import Fastify from "fastify"
 import authRoutes from "./routes/authRoutes.js"
 import ticketsRoutes from "./routes/ticketsRoutes.js"
@@ -48,7 +50,11 @@ fastify.register(fastifyStatic, {
 
 const start = async () => {
     try {
-        await fastify.listen({ port: 3000 })
+        // No Render, a porta vem da variável PORT. No seu computador, usa a 3000.
+        const port = process.env.PORT || 3000
+
+        // 0.0.0.0 aceita conexões de fora da máquina (obrigatório no Render)
+        await fastify.listen({ port: port, host: "0.0.0.0" })
     } catch (err) {
         fastify.log.error(err)
         process.exit(1)
