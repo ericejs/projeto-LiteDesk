@@ -1,7 +1,7 @@
 // REPOSITORIES acessam o banco de dados.
 // SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
 
-import "dotenv/config"
+import "../loadEnv.js"
 import { neon } from "@neondatabase/serverless"
 
 const dataBaseUrl = process.env.DATABASE_URL
@@ -63,7 +63,7 @@ const usersRepository = {
     },
 
     // Altera os dados de um usuário (o CPF não muda)
-    async put(id, name, email, phone, role, active) {
+    async put(id, name, email, phone, role, active, supervisorRestricted = false) {
         const usuarios = await db`
             UPDATE users
             SET
@@ -74,16 +74,26 @@ const usersRepository = {
                 active = ${active},
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = ${id}
+              AND (
+                    NOT ${supervisorRestricted}
+                    OR (
+                        role <> 'admin'
+                        AND ${role} <> 'admin'
+                        AND (${role} <> 'supervisor' OR role = 'supervisor')
+                        AND (role <> 'supervisor' OR ${role} = 'supervisor')
+                    )
+              )
             RETURNING id, name, cpf, email, phone, role, active, created_at
         `
         return usuarios[0]
     },
 
     // Exclui um usuário que não tenha referências em chamados ou históricos
-    async delete(id) {
+    async delete(id, supervisorRestricted = false) {
         const usuarios = await db`
             DELETE FROM users
             WHERE id = ${id}
+              AND (NOT ${supervisorRestricted} OR role <> 'admin')
             RETURNING id, name
         `
         return usuarios[0]

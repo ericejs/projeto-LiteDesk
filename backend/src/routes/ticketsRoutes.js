@@ -116,6 +116,16 @@ export default async function ticketsRoutes(fastify) {
         return await ticketsController.assume(request, reply)
     })
 
+    // PUT /tickets/5/abandon → técnico devolve o chamado à fila
+    fastify.put("/:id/abandon", async (request, reply) => {
+        return await ticketsController.abandon(request, reply)
+    })
+
+    // PUT /tickets/5/unassign → supervisor devolve um chamado à fila
+    fastify.put("/:id/unassign", async (request, reply) => {
+        return await ticketsController.unassign(request, reply)
+    })
+
     // POST /tickets/5/updates → adiciona comentário ao histórico
     fastify.post("/:id/updates", async (request, reply) => {
         return await ticketsController.addUpdate(request, reply)
@@ -133,6 +143,11 @@ export default async function ticketsRoutes(fastify) {
     // PUT /tickets/5/solution → registra a solução e finaliza
     fastify.put("/:id/solution", async (request, reply) => {
         return await ticketsController.solution(request, reply)
+    })
+
+    // POST /tickets/5/rating → solicitante avalia o atendimento
+    fastify.post("/:id/rating", async (request, reply) => {
+        return await ticketsController.rate(request, reply)
     })
 
     // PUT /tickets/5/reopen → solicitante reabre o chamado

@@ -44,7 +44,7 @@ async function carregarPainel() {
 
         aviso.hidden = true
         mostrarMetricasRelatorio(relatorio.metrics)
-        if (usuarioLogado.role === "admin") {
+        if (ehAdminOuSupervisor(usuarioLogado)) {
             const botaoRelatorio = document.getElementById("export-report")
             botaoRelatorio.hidden = false
             botaoRelatorio.disabled = false
@@ -83,7 +83,7 @@ function formatarDuracao(minutos) {
 }
 
 function exportarRelatorioPdf() {
-    if (usuarioLogado.role !== "admin") return
+    if (!ehAdminOuSupervisor(usuarioLogado)) return
 
     const janela = window.open("", "_blank")
     const estado = document.getElementById("report-state")
@@ -102,6 +102,9 @@ function exportarRelatorioPdf() {
         return formatarDuracao((new Date(fim).getTime() - new Date(inicio).getTime()) / 60000)
     }
     const linhas = relatorioChamados.map(function (chamado) {
+        const avaliacao = chamado.rating
+            ? `${chamado.rating}/5 estrelas`
+            : "Sem avaliação"
         return `<tr>
             <td>${escaparHtml(numeroChamado(chamado.id))}</td>
             <td>${escaparHtml(chamado.title)}</td>
@@ -113,6 +116,7 @@ function exportarRelatorioPdf() {
             <td>${escaparHtml(formatarData(chamado.created_at))}</td>
             <td>${escaparHtml(duracaoDoChamado(chamado.created_at, chamado.first_response_at))}</td>
             <td>${escaparHtml(duracaoDoChamado(chamado.created_at, chamado.finished_at))}</td>
+            <td>${escaparHtml(avaliacao)}${chamado.rating_comment ? `<br>${escaparHtml(chamado.rating_comment)}` : ""}</td>
         </tr>`
     }).join("")
     const metricas = {
@@ -130,6 +134,8 @@ function exportarRelatorioPdf() {
     * { box-sizing: border-box; }
     body { margin: 28px; color: #292b2d; font: 12px Arial, sans-serif; }
     header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 22px; }
+    .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 14px; color: #292b2d; font-size: 17px; font-weight: 800; letter-spacing: -.04em; }
+    .brand-mark { display: inline-grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; background: #bd583d; color: #fff; font-size: 15px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     h1 { margin: 0 0 6px; font-size: 24px; }
     p { margin: 0; color: #666; }
     .generated { text-align: right; white-space: nowrap; }
@@ -149,7 +155,7 @@ function exportarRelatorioPdf() {
 </head>
 <body>
   <header>
-    <div><h1>Relatório de atendimento</h1><p>LiteDesk · ${relatorioChamados.length} chamado(s)</p></div>
+    <div><div class="brand"><span class="brand-mark" aria-hidden="true">L</span><span>LiteDesk</span></div><h1>Relatório de atendimento</h1><p>${relatorioChamados.length} chamado(s)</p></div>
     <p class="generated">Gerado em ${escaparHtml(metricas.geradoEm)}</p>
   </header>
   <section class="summary" aria-label="Métricas">
@@ -157,7 +163,7 @@ function exportarRelatorioPdf() {
     <div class="metric"><span>Tempo médio até a resolução (${escaparHtml(document.getElementById("resolution-count").textContent)})</span><strong>${escaparHtml(metricas.resolucao)}</strong></div>
   </section>
   <h2>Chamados</h2>
-  ${linhas ? `<table><thead><tr><th>Número</th><th>Título</th><th>Solicitante</th><th>Técnico</th><th>Categoria</th><th>Prioridade</th><th>Status</th><th>Abertura</th><th>Até primeiro atendimento</th><th>Até resolução</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="empty">Nenhum chamado disponível para exportar.</p>'}
+  ${linhas ? `<table><thead><tr><th>Número</th><th>Título</th><th>Solicitante</th><th>Técnico</th><th>Categoria</th><th>Prioridade</th><th>Status</th><th>Abertura</th><th>Até primeiro atendimento</th><th>Até resolução</th><th>Avaliação / comentário</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="empty">Nenhum chamado disponível para exportar.</p>'}
 </body>
 </html>`
 
@@ -169,7 +175,7 @@ function exportarRelatorioPdf() {
 }
 
 function exportarRelatorioIndividual(event) {
-    if (usuarioLogado.role === "admin") return
+    if (ehAdminOuSupervisor(usuarioLogado)) return
     const botao = event.target.closest("[data-export-ticket]")
     if (!botao) return
 
@@ -194,6 +200,9 @@ function exportarRelatorioIndividual(event) {
     const resolucao = chamado.finished_at
         ? formatarDuracao((new Date(chamado.finished_at).getTime() - inicio) / 60000)
         : "Sem registro"
+    const avaliacao = chamado.rating
+        ? `${chamado.rating} de 5 estrelas`
+        : "Sem avaliação registrada."
     const conteudo = `<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -202,6 +211,8 @@ function exportarRelatorioIndividual(event) {
   <style>
     * { box-sizing: border-box; }
     body { max-width: 900px; margin: 40px auto; padding: 0 24px; color: #292b2d; font: 14px Arial, sans-serif; }
+    .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 18px; font-size: 17px; font-weight: 800; letter-spacing: -.04em; }
+    .brand-mark { display: inline-grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; background: #bd583d; color: #fff; font-size: 15px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     h1 { margin-bottom: 5px; font-size: 24px; }
     .subtitle { margin: 0 0 24px; color: #666; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -215,6 +226,7 @@ function exportarRelatorioIndividual(event) {
   </style>
 </head>
 <body>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">L</span><span>LiteDesk</span></div>
   <h1>Relatório do chamado ${escaparHtml(numeroChamado(chamado.id))}</h1>
   <p class="subtitle">${escaparHtml(chamado.title)}</p>
   <div class="grid">
@@ -227,13 +239,14 @@ function exportarRelatorioIndividual(event) {
     <div class="item"><span>Primeiro atendimento</span><strong>${escaparHtml(primeiroAtendimento)}</strong></div>
     <div class="item"><span>Finalização</span><strong>${escaparHtml(formatarData(chamado.finished_at))}</strong></div>
     <div class="item"><span>Tempo até a resolução</span><strong>${escaparHtml(resolucao)}</strong></div>
+    <div class="item"><span>Avaliação do atendimento</span><strong>${escaparHtml(avaliacao)}</strong></div>
   </div>
   <h2>Descrição</h2>
   <div class="solution">${escaparHtml(chamado.description)}</div>
   <h2>Relatório/troubleshoot</h2>
   <div class="solution">${escaparHtml(chamado.troubleshoot_report || "Nenhum relatório/troubleshoot registrado.")}</div>
-  <h2>Solução registrada</h2>
-  <div class="solution">${escaparHtml(chamado.solution || "Sem solução registrada.")}</div>
+  <h2>Comentário da avaliação</h2>
+  <div class="solution">${escaparHtml(chamado.rating_comment || "Sem comentário registrado.")}</div>
 </body>
 </html>`
 
@@ -291,7 +304,7 @@ function mostrarChamados() {
         link.href = "detalhes-chamado.html?id=" + chamado.id
         link.textContent = "Visualizar"
         acoes.appendChild(link)
-        if (usuarioLogado.role !== "admin" && chamado.status === "finalizado") {
+        if (!ehAdminOuSupervisor(usuarioLogado) && chamado.status === "finalizado") {
             const botaoRelatorio = document.createElement("button")
             botaoRelatorio.className = "user-row-action"
             botaoRelatorio.type = "button"

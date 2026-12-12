@@ -1,23 +1,30 @@
 // CADASTRO.JS: tela de cadastro (cadastro.html)
 // Visitante: cria a própria conta, sempre como solicitante.
-// Admin: cadastra qualquer tipo de usuário.
+// Administrador cadastra qualquer perfil; supervisor cadastra apenas técnicos e solicitantes.
 
 const usuarioLogado = pegarUsuario()
-const ehAdmin = usuarioLogado && usuarioLogado.role === "admin"
+const podeAdministrar = ehAdminOuSupervisor(usuarioLogado)
 
-// Quem está logado e não é admin não tem o que fazer aqui
-if (usuarioLogado && !ehAdmin) {
+// Quem está logado e não pode administrar não tem o que fazer aqui.
+if (usuarioLogado && !podeAdministrar) {
     window.location.href = "dashboard.html"
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-    if (ehAdmin) {
-        // Admin: mostra o menu e o campo "Tipo de usuário"
+    if (podeAdministrar) {
+        // Administradores e supervisores podem cadastrar usuários.
         document.getElementById("menu").hidden = false
         document.getElementById("campo-perfil").hidden = false
         document.getElementById("link-voltar").hidden = true
         document.getElementById("titulo-cadastro").textContent = "Cadastrar usuário"
-        document.getElementById("subtitulo-cadastro").textContent = "Crie contas de administradores, técnicos e solicitantes."
+        document.getElementById("subtitulo-cadastro").textContent = usuarioLogado.role === "admin"
+            ? "Crie contas de administradores, supervisores, técnicos e solicitantes."
+            : "Crie contas de técnicos e solicitantes. A criação de perfis administrativos é exclusiva do administrador."
+        if (usuarioLogado.role === "supervisor") {
+            document.querySelectorAll('#role option[value="admin"], #role option[value="supervisor"]').forEach(function (opcao) {
+                opcao.remove()
+            })
+        }
     }
 
     // Formata CPF e telefone enquanto a pessoa digita
@@ -45,8 +52,8 @@ async function cadastrar(event) {
     botao.disabled = true
 
     try {
-        if (ehAdmin) {
-            // Admin escolhe o tipo e usa a rota protegida
+        if (podeAdministrar) {
+            // O servidor aplica os limites de criação conforme o perfil.
             dados.role = document.getElementById("role").value
             const novoUsuario = await api("/users", "POST", dados)
 

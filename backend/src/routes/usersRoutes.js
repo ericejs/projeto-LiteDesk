@@ -2,7 +2,7 @@
 // SERVER -> ROUTES -> CONTROLLERS -> REPOSITORIES -> BANCO DE DADOS
 
 import usersController from "../controllers/usersController.js"
-import { verificaToken, somenteAdmin } from "../middlewares/authMiddleware.js"
+import { verificaToken, somenteAdminOuSupervisor } from "../middlewares/authMiddleware.js"
 
 export default async function usersRoutes(fastify) {
 
@@ -11,13 +11,13 @@ export default async function usersRoutes(fastify) {
         return await usersController.register(request, reply)
     })
 
-    // GET /users → lista todos os usuários (só admin)
-    fastify.get("/", { preHandler: [verificaToken, somenteAdmin] }, async () => {
+    // GET /users → lista todos os usuários (admin ou supervisor)
+    fastify.get("/", { preHandler: [verificaToken, somenteAdminOuSupervisor] }, async () => {
         return await usersController.get()
     })
 
-    // POST /users → admin cadastra qualquer perfil
-    fastify.post("/", { preHandler: [verificaToken, somenteAdmin] }, async (request, reply) => {
+    // POST /users → admin cadastra qualquer perfil; supervisor não delega perfis administrativos
+    fastify.post("/", { preHandler: [verificaToken, somenteAdminOuSupervisor] }, async (request, reply) => {
         return await usersController.post(request, reply)
     })
 
@@ -26,13 +26,13 @@ export default async function usersRoutes(fastify) {
         return await usersController.putMe(request, reply)
     })
 
-    // PUT /users/5 → admin altera um usuário
-    fastify.put("/:id", { preHandler: [verificaToken, somenteAdmin] }, async (request, reply) => {
+    // PUT /users/5 → admin ou supervisor altera um usuário conforme suas permissões
+    fastify.put("/:id", { preHandler: [verificaToken, somenteAdminOuSupervisor] }, async (request, reply) => {
         return await usersController.put(request, reply)
     })
 
-    // DELETE /users/5 → admin exclui um usuário sem registros associados
-    fastify.delete("/:id", { preHandler: [verificaToken, somenteAdmin] }, async (request, reply) => {
+    // DELETE /users/5 → admin ou supervisor exclui um usuário sem registros associados
+    fastify.delete("/:id", { preHandler: [verificaToken, somenteAdminOuSupervisor] }, async (request, reply) => {
         return await usersController.delete(request, reply)
     })
 }

@@ -3,8 +3,13 @@
 
 import usersRepository from "../repositories/usersRepository.js"
 import bcrypt from "bcrypt"
+import {
+    supervisorPodeAlterarPerfil,
+    supervisorPodeCriarPerfil,
+    supervisorPodeExcluirPerfil
+} from "../services/rolePermissions.js"
 
-const PERFIS = ["solicitante", "tecnico", "admin"]
+const PERFIS = ["solicitante", "tecnico", "admin", "supervisor"]
 
 // Tira pontos, traços e espaços do CPF: "123.456.789-09" vira "12345678909"
 function limpaCpf(cpf) {
@@ -45,12 +50,12 @@ const usersController = {
         return await usersController.post(request, reply)
     },
 
-    // Lista todos os usuários (só admin)
+    // Lista todos os usuários (admin ou supervisor)
     async get() {
         return await usersRepository.get()
     },
 
-    // Cria um usuário (só admin)
+    // Cria um usuário (supervisor não pode conceder perfis administrativos)
     async post(request, reply) {
         const { name, cpf, email, phone, password, role } = request.body || {}
         const cpfLimpo = limpaCpf(cpf)
@@ -69,6 +74,9 @@ const usersController = {
 
         if (!PERFIS.includes(role)) {
             return reply.code(400).send({ message: "Perfil inválido." })
+        }
+        if (request.usuario?.role === "supervisor" && !supervisorPodeCriarPerfil(role)) {
+            return reply.code(403).send({ message: "Supervisores não podem criar contas de administrador ou supervisor." })
         }
         if (password.length < 6) {
             return reply.code(400).send({ message: "A senha deve ter pelo menos 6 caracteres." })
@@ -100,7 +108,7 @@ const usersController = {
         }
     },
 
-    // Altera um usuário (só admin)
+    // Altera um usuário, preservando as restrições de delegação do supervisor
     async put(request, reply) {
         const id = Number(request.params.id)
         const { name, email, phone, role, active } = request.body || {}
@@ -124,18 +132,37 @@ const usersController = {
             return reply.code(400).send({ message: "Informe se a conta está ativa (true ou false)." })
         }
 
-        // O admin não pode se desativar nem tirar o próprio perfil de admin
-        if (id === request.usuario.id && (!active || role !== "admin")) {
-            return reply.code(400).send({ message: "Você não pode desativar nem rebaixar a sua própria conta." })
+        // Administradores e supervisores não podem desativar nem rebaixar a própria conta.
+        if (id === request.usuario.id && (!active || role !== request.usuario.role)) {
+            return reply.code(400).send({ message: "Você não pode desativar nem alterar o perfil da sua própria conta." })
         }
 
         const existente = await usersRepository.getById(id)
         if (!existente) {
             return reply.code(404).send({ message: "Usuário não encontrado." })
         }
+        if (!supervisorPodeAlterarPerfil(request.usuario.role, existente.role, role)) {
+            return reply.code(403).send({ message: "Supervisores não podem alterar contas de administrador nem conceder ou remover perfil de supervisor." })
+        }
 
         try {
-            return await usersRepository.put(id, name.trim(), email.trim(), telefone, role, active)
+            const atualizado = await usersRepository.put(
+                id,
+                name.trim(),
+                email.trim(),
+                telefone,
+                role,
+                active,
+                request.usuario.role === "supervisor"
+            )
+            if (!atualizado) {
+                const atual = await usersRepository.getById(id)
+                if (!atual) {
+                    return reply.code(404).send({ message: "Usuário não encontrado." })
+                }
+                return reply.code(403).send({ message: "Supervisores não podem alterar contas de administrador nem conceder ou remover perfil de supervisor." })
+            }
+            return atualizado
         } catch (error) {
             if (ehValorRepetido(error)) {
                 return reply.code(409).send({ message: "E-mail ou telefone já cadastrado." })
@@ -144,7 +171,7 @@ const usersController = {
         }
     },
 
-    // Exclui um usuário sem chamados ou registros de histórico (só admin)
+    // Exclui um usuário sem chamados ou registros de histórico
     async delete(request, reply) {
         const id = Number(request.params.id)
 
@@ -155,9 +182,21 @@ const usersController = {
             return reply.code(400).send({ message: "Você não pode excluir a própria conta." })
         }
 
+        const existente = await usersRepository.getById(id)
+        if (!existente) {
+            return reply.code(404).send({ message: "Usuário não encontrado." })
+        }
+        if (!supervisorPodeExcluirPerfil(request.usuario.role, existente.role)) {
+            return reply.code(403).send({ message: "Supervisores não podem excluir contas de administrador." })
+        }
+
         try {
-            const usuario = await usersRepository.delete(id)
+            const usuario = await usersRepository.delete(id, request.usuario.role === "supervisor")
             if (!usuario) {
+                const atual = await usersRepository.getById(id)
+                if (atual && !supervisorPodeExcluirPerfil(request.usuario.role, atual.role)) {
+                    return reply.code(403).send({ message: "Supervisores não podem excluir contas de administrador." })
+                }
                 return reply.code(404).send({ message: "Usuário não encontrado." })
             }
             return { message: `${usuario.name} foi excluído.` }

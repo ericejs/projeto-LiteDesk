@@ -1,10 +1,10 @@
-// USUARIOS.JS: lista de usuários (usuarios.html), só para o admin
+// USUARIOS.JS: lista de usuários (usuarios.html), para administradores e supervisores
 
 const usuarioLogado = exigirLogin()
 let usuarioEmEdicao = null
 
-// Quem não é admin volta para o painel
-if (usuarioLogado && usuarioLogado.role !== "admin") {
+// Quem não pode administrar volta para o painel.
+if (usuarioLogado && !ehAdminOuSupervisor(usuarioLogado)) {
     window.location.href = "dashboard.html"
 }
 
@@ -20,7 +20,7 @@ async function carregarUsuarios() {
     const aviso = document.getElementById("users-list-state")
 
     try {
-        // GET /users (o backend confere se é admin)
+        // GET /users (o backend confere as permissões do perfil)
         const usuarios = await api("/users")
         corpoTabela.replaceChildren()
 
@@ -52,6 +52,13 @@ async function carregarUsuarios() {
             const celulaAcoes = document.createElement("td")
             const grupoAcoes = document.createElement("div")
             grupoAcoes.className = "user-action-group"
+
+            if (usuarioLogado.role === "supervisor" && usuario.role === "admin") {
+                celulaAcoes.textContent = "Perfil protegido"
+                linha.appendChild(celulaAcoes)
+                corpoTabela.appendChild(linha)
+                return
+            }
 
             const botaoEditar = document.createElement("button")
             botaoEditar.className = "user-row-action"
@@ -89,7 +96,23 @@ function abrirEdicao(usuario) {
     document.getElementById("edit-name").value = usuario.name
     document.getElementById("edit-email").value = usuario.email
     document.getElementById("edit-phone").value = usuario.phone
-    document.getElementById("edit-role").value = usuario.role
+    const campoPerfil = document.getElementById("edit-role")
+    campoPerfil.disabled = false
+    Array.from(campoPerfil.options).forEach(function (opcao) {
+        opcao.hidden = false
+        opcao.disabled = false
+    })
+    if (usuarioLogado.role === "supervisor") {
+        if (usuario.role === "supervisor") {
+            campoPerfil.disabled = true
+        } else {
+            campoPerfil.querySelectorAll('option[value="admin"], option[value="supervisor"]').forEach(function (opcao) {
+                opcao.hidden = true
+                opcao.disabled = true
+            })
+        }
+    }
+    campoPerfil.value = usuario.role
     document.getElementById("edit-active").value = String(usuario.active)
     document.getElementById("user-edit-message").textContent = ""
     document.getElementById("user-edit-form").hidden = false

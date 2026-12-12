@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">LiteDesk</title>
+  <rect width="64" height="64" rx="16" fill="#bd583d"/>
+  <path d="M22 14h10v26h20v10H22z" fill="#fff"/>
+</svg>

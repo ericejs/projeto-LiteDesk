@@ -9,12 +9,12 @@ let seletorImagensOcorrencia
 let chamadoAtual
 
 document.addEventListener("DOMContentLoaded", function () {
-    document.getElementById("assume-ticket").addEventListener("click", assumirChamado)
+    document.getElementById("assume-ticket").addEventListener("click", alternarAtribuicaoChamado)
     document.getElementById("ticket-controls").addEventListener("submit", atualizarChamado)
-    document.getElementById("solution-form").addEventListener("submit", registrarSolucao)
     document.getElementById("reopen-form").addEventListener("submit", reabrirChamado)
     document.getElementById("comment-form").addEventListener("submit", comentar)
     document.getElementById("occurrence-form").addEventListener("submit", registrarOcorrencia)
+    document.getElementById("ticket-rating-form").addEventListener("submit", avaliarAtendimento)
     document.getElementById("export-final-ticket").addEventListener("click", exportarPdfChamado)
     seletorImagensOcorrencia = configurarSeletorImagens(
         "occurrence-images",
@@ -87,6 +87,35 @@ function mostrarDados(chamado) {
     // A seção Solução só aparece se houver solução registrada
     document.getElementById("solution-panel").hidden = !chamado.solution
     escrever("ticket-solution", chamado.solution || "")
+    mostrarAvaliacao(chamado)
+}
+
+function mostrarAvaliacao(chamado) {
+    const temAvaliacao = chamado.rating !== null && chamado.rating !== undefined
+    const painel = document.getElementById("ticket-rating-panel")
+    const formulario = document.getElementById("ticket-rating-form")
+    const pendente = document.getElementById("ticket-rating-pending")
+    const comentario = document.getElementById("ticket-rating-comment")
+    const podeAvaliar = usuarioLogado.role === "solicitante"
+        && chamado.requester_id === usuarioLogado.id
+        && chamado.status === "finalizado"
+        && chamado.technician_id
+        && !temAvaliacao
+
+    painel.hidden = !temAvaliacao && !(chamado.status === "finalizado" && chamado.technician_id)
+    formulario.hidden = !podeAvaliar
+    pendente.hidden = temAvaliacao || podeAvaliar
+    comentario.hidden = !temAvaliacao || !chamado.rating_comment
+
+    if (temAvaliacao) {
+        const nota = Number(chamado.rating)
+        escrever("ticket-rating-result", `${"★".repeat(nota)}${"☆".repeat(5 - nota)}  ${nota} de 5 estrelas`)
+        escrever("ticket-rating-comment", chamado.rating_comment || "")
+    } else {
+        escrever("ticket-rating-result", "")
+        escrever("ticket-rating-comment", "")
+        escrever("ticket-rating-pending", "Aguardando avaliação do solicitante.")
+    }
 }
 
 function mostrarRelatorioFinalizado(chamado) {
@@ -202,7 +231,7 @@ function fecharModalImagem() {
 // ===== QUEM VÊ O QUÊ (as mesmas regras do backend) =====
 
 function configurarAcoes(chamado) {
-    const ehAdmin = usuarioLogado.role === "admin"
+    const ehAdmin = ehAdminOuSupervisor(usuarioLogado)
     const ehTecnico = usuarioLogado.role === "tecnico"
     const ehResponsavel = chamado.technician_id === usuarioLogado.id
     const estaFinalizado = chamado.status === "finalizado"
@@ -215,8 +244,21 @@ function configurarAcoes(chamado) {
     document.getElementById("occurrence-section").hidden = !(ehAdmin || ehTecnico) || estaFinalizado
     document.getElementById("export-final-ticket").hidden = ehAdmin || !estaFinalizado
 
-    // Botão Assumir: técnico ou admin, chamado não finalizado e que ainda não é dele
-    document.getElementById("assume-ticket").hidden = !((ehAdmin || ehTecnico) && !estaFinalizado && !ehResponsavel)
+    // O técnico responsável pode abandonar; chamados livres podem ser assumidos.
+    const botaoAtribuicao = document.getElementById("assume-ticket")
+    const podeAbandonar = ehTecnico && ehResponsavel && !estaFinalizado
+    const podeDesatribuir = usuarioLogado.role === "supervisor"
+        && !estaFinalizado
+        && chamado.technician_id !== null
+    const podeAssumir = (ehAdmin || ehTecnico)
+        && !estaFinalizado
+        && chamado.technician_id === null
+    botaoAtribuicao.hidden = !podeAbandonar && !podeDesatribuir && !podeAssumir
+    botaoAtribuicao.textContent = podeAbandonar
+        ? "Abandonar chamado"
+        : podeDesatribuir
+            ? "Desatribuir chamado"
+            : "Assumir chamado"
 
     // Técnico pode mudar o status; prioridade fica disponível apenas ao admin.
     document.getElementById("control-fields").hidden = !podeAlterar
@@ -225,23 +267,33 @@ function configurarAcoes(chamado) {
     document.getElementById("update-ticket").hidden = !podeAlterar
     document.getElementById("assume-note").hidden = podeAlterar
 
-    // Os selects começam com os valores atuais do chamado
-    document.getElementById("control-status").value = chamado.status
+    // O status atual não pode ser selecionado novamente.
+    const seletorStatus = document.getElementById("control-status")
+    Array.from(seletorStatus.options).forEach(function (opcao) {
+        if (opcao.value) {
+            opcao.hidden = opcao.value === chamado.status
+        }
+    })
+    seletorStatus.value = ""
     document.getElementById("control-priority").value = chamado.priority
+    const temRelatorioDoResponsavel = chamado.history.some((item) =>
+        item.kind === "ocorrencia" && item.author_id === usuarioLogado.id
+    )
+    const podeFinalizar = ehAdmin || (ehTecnico && ehResponsavel && temRelatorioDoResponsavel)
     const opcaoFinalizado = document.querySelector('#control-status option[value="finalizado"]')
-    opcaoFinalizado.hidden = ehTecnico && !estaFinalizado
-    opcaoFinalizado.disabled = ehTecnico && !estaFinalizado
-
-    // Registrar solução: quem pode alterar, e o chamado ainda não finalizado
-    document.getElementById("solution-section").hidden = !(podeAlterar && !estaFinalizado)
+    opcaoFinalizado.disabled = !podeFinalizar
 
     // Chamados finalizados não exibem a ação de reabertura para solicitantes ou técnicos.
     document.getElementById("reopen-section").hidden = true
+
+    const podeComentar = chamado.requester_id === usuarioLogado.id
+        || (ehTecnico && chamado.technician_id === usuarioLogado.id)
+    document.getElementById("comment-section").hidden = !podeComentar
 }
 
 function exportarPdfChamado() {
     const chamado = chamadoAtual
-    if (!chamado || chamado.status !== "finalizado" || usuarioLogado.role === "admin") return
+    if (!chamado || chamado.status !== "finalizado" || ehAdminOuSupervisor(usuarioLogado)) return
 
     const janela = window.open("", "_blank")
     if (!janela) {
@@ -259,16 +311,22 @@ function exportarPdfChamado() {
       <li><strong>${escaparHtml(item.author_name)}</strong>${item.kind === "ocorrencia" ? " · Relatório/troubleshoot" : ""}
       <p>${escaparHtml(item.message)}</p><time>${escaparHtml(formatarData(item.created_at))}</time></li>
     `).join("")
+    const avaliacao = chamado.rating !== null && chamado.rating !== undefined
+        ? `${"★".repeat(Number(chamado.rating))}${"☆".repeat(5 - Number(chamado.rating))} · ${Number(chamado.rating)} de 5 estrelas${chamado.rating_comment ? ` — ${escaparHtml(chamado.rating_comment)}` : ""}`
+        : "Sem avaliação registrada."
     const conteudo = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório ${escaparHtml(numeroChamado(chamado.id))}</title>
 <style>
   *{box-sizing:border-box}body{max-width:900px;margin:36px auto;padding:0 24px;color:#292b2d;font:13px Arial,sans-serif}
+  .brand{display:flex;align-items:center;gap:9px;margin-bottom:18px;font-size:17px;font-weight:800;letter-spacing:-.04em}
+  .brand-mark{display:inline-grid;width:30px;height:30px;place-items:center;border-radius:8px;background:#bd583d;color:#fff;font-size:15px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   h1{margin:0 0 6px;font-size:24px}.muted{margin:0 0 20px;color:#666}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .item{padding:11px;border:1px solid #ddd;border-radius:5px}.item span{display:block;margin-bottom:5px;color:#666;font-size:11px}
   h2{margin:24px 0 9px;font-size:16px}.text{padding:12px;border:1px solid #ddd;border-radius:5px;white-space:pre-wrap;line-height:1.5}
   ol{padding:0;list-style:none}li{padding:12px 0;border-top:1px solid #ddd}li p{margin:6px 0}time{color:#666;font-size:11px}
   @page{size:A4;margin:16mm}@media print{body{margin:0 auto;padding:0}}
 </style></head><body>
+<div class="brand"><span class="brand-mark" aria-hidden="true">L</span><span>LiteDesk</span></div>
 <h1>Relatório do chamado ${escaparHtml(numeroChamado(chamado.id))}</h1><p class="muted">${escaparHtml(chamado.title)}</p>
 <div class="grid">
   <div class="item"><span>Solicitante</span>${escaparHtml(chamado.requester_name)}</div>
@@ -280,7 +338,7 @@ function exportarPdfChamado() {
 </div>
 <h2>Descrição</h2><div class="text">${escaparHtml(chamado.description)}</div>
 <h2>Relatório/troubleshoot</h2><div class="text">${escaparHtml(relatorio?.message || "Nenhum relatório/troubleshoot registrado.")}</div>
-<h2>Solução</h2><div class="text">${escaparHtml(chamado.solution || "Sem solução registrada.")}</div>
+<h2>Avaliação do atendimento</h2><div class="text">${avaliacao}</div>
 <h2>Histórico</h2><ol>${historico}</ol>
 </body></html>`
 
@@ -314,27 +372,47 @@ async function enviarAcao(endereco, metodo, dados, textoSucesso, formulario) {
     window.scrollTo({ top: 0, behavior: "smooth" })
 }
 
-function assumirChamado() {
-    enviarAcao(`/tickets/${idChamado}/assume`, "PUT", null, "Chamado assumido! Agora ele é seu.")
+function alternarAtribuicaoChamado() {
+    const vaiAbandonar = usuarioLogado.role === "tecnico"
+        && chamadoAtual?.technician_id === usuarioLogado.id
+    const vaiDesatribuir = usuarioLogado.role === "supervisor"
+        && Boolean(chamadoAtual?.technician_id)
+    const endereco = vaiAbandonar
+        ? `/tickets/${idChamado}/abandon`
+        : vaiDesatribuir
+            ? `/tickets/${idChamado}/unassign`
+            : `/tickets/${idChamado}/assume`
+    const textoSucesso = vaiAbandonar
+        ? "Chamado devolvido à fila de atendimento."
+        : vaiDesatribuir
+            ? "Chamado desatribuído e devolvido à fila."
+            : "Chamado assumido! Agora ele é seu."
+
+    enviarAcao(endereco, "PUT", null, textoSucesso)
 }
 
 function atualizarChamado(event) {
     event.preventDefault()
 
-    const dados = { status: document.getElementById("control-status").value }
-    if (usuarioLogado.role === "admin") {
+    const status = document.getElementById("control-status").value
+    if (usuarioLogado.role === "tecnico" && !status) {
+        mostrarMensagem(document.getElementById("action-message"), "Selecione um novo status.", true)
+        document.getElementById("control-status").focus()
+        return
+    }
+
+    const dados = {}
+    if (status) {
+        dados.status = status
+    }
+    if (ehAdminOuSupervisor(usuarioLogado)) {
         dados.priority = document.getElementById("control-priority").value
     }
 
-    enviarAcao(`/tickets/${idChamado}`, "PUT", dados, "Chamado atualizado!")
-}
-
-function registrarSolucao(event) {
-    event.preventDefault()
-
-    const dados = { solution: document.getElementById("solution").value.trim() }
-
-    enviarAcao(`/tickets/${idChamado}/solution`, "PUT", dados, "Solução registrada e chamado finalizado!", event.target)
+    const textoSucesso = status === "finalizado"
+        ? "Chamado finalizado com sucesso."
+        : "Chamado atualizado!"
+    enviarAcao(`/tickets/${idChamado}`, "PUT", dados, textoSucesso)
 }
 
 function reabrirChamado(event) {
@@ -353,6 +431,34 @@ function comentar(event) {
     enviarAcao(`/tickets/${idChamado}/updates`, "POST", dados, "Comentário registrado!", event.target)
 }
 
+async function avaliarAtendimento(event) {
+    event.preventDefault()
+
+    const formulario = event.currentTarget
+    const botao = formulario.querySelector('button[type="submit"]')
+    const mensagem = document.getElementById("ticket-rating-message")
+    const nota = formulario.querySelector('input[name="rating"]:checked')
+
+    if (!nota) {
+        mostrarMensagem(mensagem, "Selecione uma nota de 1 a 5 estrelas.", true)
+        return
+    }
+
+    botao.disabled = true
+    try {
+        await api(`/tickets/${idChamado}/rating`, "POST", {
+            rating: Number(nota.value),
+            comment: document.getElementById("ticket-rating-comment-input").value.trim()
+        })
+        await carregarChamado()
+        mostrarMensagem(document.getElementById("action-message"), "Avaliação enviada com sucesso.", false)
+    } catch (error) {
+        mostrarMensagem(mensagem, error.message, true)
+    } finally {
+        botao.disabled = false
+    }
+}
+
 async function registrarOcorrencia(event) {
     event.preventDefault()
 
@@ -360,8 +466,8 @@ async function registrarOcorrencia(event) {
     const botao = formulario.querySelector('button[type="submit"]')
     const mensagem = document.getElementById("occurrence-message-status")
     const descricao = document.getElementById("occurrence-message").value.trim()
-    if (Array.from(descricao).length < 20) {
-        mostrarMensagem(mensagem, "Descreva o problema com pelo menos 20 caracteres.", true)
+    if (Array.from(descricao).length < 10) {
+        mostrarMensagem(mensagem, "Descreva o problema com pelo menos 10 caracteres.", true)
         document.getElementById("occurrence-message").focus()
         return
     }
@@ -378,7 +484,11 @@ async function registrarOcorrencia(event) {
         formulario.reset()
         seletorImagensOcorrencia.limpar()
         await carregarChamado()
-        mostrarMensagem(mensagem, "Ocorrência registrada com sucesso.", false)
+        mostrarMensagem(
+            mensagem,
+            "Relatório registrado. Agora você pode selecionar Finalizado em Ações do atendimento.",
+            false
+        )
     } catch (error) {
         mostrarMensagem(mensagem, error.message, true)
     } finally {

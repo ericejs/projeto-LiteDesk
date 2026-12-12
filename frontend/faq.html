@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>Ajuda e FAQ · LiteDesk</title>
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/pages.css">
+  <script src="js/app.js" defer></script>
+  <script src="js/faq.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="dashboard.html"><span class="brand-mark" aria-hidden="true">L</span><span>LiteDesk</span></a>
+      <p class="nav-caption">ESPAÇO DE TRABALHO</p>
+      <nav class="side-nav" aria-label="Navegação principal">
+        <a class="nav-link" href="dashboard.html"><span class="nav-icon" aria-hidden="true">▦</span>Painel</a>
+        <a class="nav-link" href="chamados.html"><span class="nav-icon" aria-hidden="true">◎</span>Chamados</a>
+        <a class="nav-link" href="novo-chamado.html"><span class="nav-icon" aria-hidden="true">＋</span>Novo chamado</a>
+        <a class="nav-link is-active" href="faq.html" aria-current="page"><span class="nav-icon" aria-hidden="true">?</span>Ajuda / FAQ</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <a class="nav-link" href="cadastro.html" data-admin-only hidden><span class="nav-icon" aria-hidden="true">✚</span>Cadastro</a>
+        <a class="nav-link" href="usuarios.html" data-admin-only hidden><span class="nav-icon" aria-hidden="true">♙</span>Usuários</a>
+        <a class="nav-link" href="notificacoes.html"><span class="nav-icon" aria-hidden="true">♧</span>Notificações<span class="notification-count" id="notification-count" hidden></span></a>
+        <a class="nav-link" href="perfil.html"><span class="nav-icon" aria-hidden="true">○</span>Meu perfil</a>
+        <button class="nav-link" id="botao-sair" type="button"><span class="nav-icon" aria-hidden="true">↩</span>Sair</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <span class="breadcrumb">Ajuda / FAQ</span>
+        <p class="connection-label" id="usuario-logado"></p>
+      </header>
+      <section class="page-content">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">AJUDA RÁPIDA</p>
+            <h1>Perguntas frequentes</h1>
+            <p class="muted">Tente estes passos simples antes de abrir um chamado.</p>
+          </div>
+        </div>
+
+        <label class="visually-hidden" for="faq-search">Pesquisar perguntas frequentes</label>
+        <input class="faq-search" id="faq-search" type="search" placeholder="Pesquisar: Wi-Fi, senha, impressora..." autocomplete="off">
+        <p class="faq-results muted" id="faq-results" aria-live="polite"></p>
+
+        <div class="faq-groups" id="faq-groups">
+          <section class="faq-group" aria-labelledby="faq-access-title">
+            <h2 id="faq-access-title">Conexão e acesso</h2>
+            <details class="faq-item" data-faq-item>
+              <summary>Estou sem internet ou não consigo conectar ao Wi-Fi. O que faço?</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira se o Wi-Fi está ligado e o modo avião está desligado.</li>
+                  <li>Desconecte e conecte novamente à rede autorizada. Verifique se outros sites ou dispositivos também estão sem conexão.</li>
+                  <li>Em casa, reinicie o roteador. No trabalho, não desligue equipamentos de rede; avise o suporte.</li>
+                </ol>
+                <p>Se continuar sem conexão, informe o nome da rede e a mensagem de erro ao abrir um chamado.</p>
+              </div>
+            </details>
+            <details class="faq-item" data-faq-item>
+              <summary>Esqueci minha senha ou minha conta foi bloqueada.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira se está usando o usuário correto e se Caps Lock está desligado.</li>
+                  <li>Use somente o procedimento oficial de redefinição de senha da sua organização.</li>
+                  <li>Se a conta continuar bloqueada, abra um chamado informando seu usuário e a mensagem exibida.</li>
+                </ol>
+                <p>Nunca envie sua senha ou códigos de verificação pelo chamado ou por mensagem.</p>
+              </div>
+            </details>
+            <details class="faq-item" data-faq-item>
+              <summary>Não consigo acessar uma pasta compartilhada ou a VPN.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Se estiver trabalhando remotamente, confirme que a conexão com a internet está funcionando.</li>
+                  <li>Se sua organização utiliza VPN, conecte-se pelo aplicativo oficial e confira se aparece como conectada.</li>
+                  <li>Confira o caminho da pasta e peça acesso pelo processo autorizado, se necessário.</li>
+                </ol>
+                <p>Não copie arquivos de trabalho para contas ou serviços pessoais.</p>
+              </div>
+            </details>
+          </section>
+
+          <section class="faq-group" aria-labelledby="faq-apps-title">
+            <h2 id="faq-apps-title">Computador e aplicativos</h2>
+            <details class="faq-item" data-faq-item>
+              <summary>Meu computador está lento. O que posso tentar?</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Salve seu trabalho e feche programas e abas que não está usando.</li>
+                  <li>Reinicie o computador pelo menu de energia do sistema.</li>
+                  <li>Se a lentidão continuar, anote quando acontece e quais programas estão abertos.</li>
+                </ol>
+                <p>Não instale aplicativos de “limpeza” nem desative o antivírus.</p>
+              </div>
+            </details>
+            <details class="faq-item" data-faq-item>
+              <summary>Um aplicativo ou site não abre ou apresenta erro.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira se a internet está funcionando.</li>
+                  <li>Salve o que puder, feche e abra novamente o aplicativo ou atualize a página uma vez.</li>
+                  <li>Anote o texto do erro e o horário em que aconteceu.</li>
+                </ol>
+                <p>Se enviar uma captura de tela, oculte dados pessoais e informações confidenciais.</p>
+              </div>
+            </details>
+            <details class="faq-item" data-faq-item>
+              <summary>Não consigo enviar ou receber e-mails.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira a conexão e se o endereço do destinatário está correto.</li>
+                  <li>Verifique as pastas de spam, rascunhos e caixa de saída.</li>
+                  <li>Se houver anexo, confira se o tamanho está dentro do limite permitido.</li>
+                </ol>
+                <p>Evite clicar várias vezes em enviar para não criar mensagens duplicadas. Nunca compartilhe sua senha.</p>
+              </div>
+            </details>
+          </section>
+
+          <section class="faq-group" aria-labelledby="faq-devices-title">
+            <h2 id="faq-devices-title">Impressora, áudio e câmera</h2>
+            <details class="faq-item" data-faq-item>
+              <summary>A impressora não imprime.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira se está ligada, conectada e com papel.</li>
+                  <li>Confirme que selecionou a impressora correta e verifique se há um trabalho parado na fila.</li>
+                  <li>Se aparecer uma mensagem na impressora, anote-a e informe o nome do equipamento.</li>
+                </ol>
+                <p>Não remova a impressora nem instale drivers sem orientação do suporte.</p>
+              </div>
+            </details>
+            <details class="faq-item" data-faq-item>
+              <summary>Meu microfone ou câmera não funciona em uma reunião.</summary>
+              <div class="faq-answer">
+                <ol>
+                  <li>Confira se o microfone não está silenciado e se a câmera não está tampada.</li>
+                  <li>Nas configurações da reunião, selecione o microfone e a câmera corretos.</li>
+                  <li>Se solicitado, permita o acesso do aplicativo ou navegador à câmera e ao microfone.</li>
+                </ol>
+                <p>Se não resolver, informe o aplicativo usado e quais dispositivos selecionou.</p>
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <p class="empty-state" id="faq-empty" hidden>Nenhuma resposta encontrada. Tente outros termos ou abra um chamado.</p>
+        <div class="notice faq-safety">
+          Para proteger seus dados, nunca compartilhe senhas ou códigos de verificação e não desative ferramentas de segurança.
+        </div>
+        <div class="faq-next-step">
+          <p>Não encontrou uma solução? Abra um chamado e descreva o que já tentou.</p>
+          <a class="button button-primary" href="novo-chamado.html">Abrir chamado</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

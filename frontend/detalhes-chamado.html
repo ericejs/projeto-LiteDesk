@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <title>Detalhes do chamado · LiteDesk</title>
   <link rel="stylesheet" href="css/global.css">
   <link rel="stylesheet" href="css/pages.css">
@@ -20,6 +21,7 @@
         <a class="nav-link" href="dashboard.html"><span class="nav-icon" aria-hidden="true">▦</span>Painel</a>
         <a class="nav-link is-active" href="chamados.html"><span class="nav-icon" aria-hidden="true">◎</span>Chamados</a>
         <a class="nav-link" href="novo-chamado.html"><span class="nav-icon" aria-hidden="true">＋</span>Novo chamado</a>
+        <a class="nav-link" href="faq.html"><span class="nav-icon" aria-hidden="true">?</span>Ajuda / FAQ</a>
       </nav>
       <div class="sidebar-bottom">
         <a class="nav-link" href="cadastro.html" data-admin-only hidden><span class="nav-icon" aria-hidden="true">✚</span>Cadastro</a>
@@ -77,16 +79,44 @@
           <p class="closed-report-text" id="closed-report-content"></p>
         </section>
 
+        <section class="detail-panel" id="ticket-rating-panel" hidden>
+          <h2>Avaliação do atendimento</h2>
+          <p id="ticket-rating-result" class="rating-result"></p>
+          <p id="ticket-rating-comment" class="rating-comment" hidden></p>
+          <p id="ticket-rating-pending" class="muted" hidden></p>
+          <form id="ticket-rating-form" hidden>
+            <p class="muted">Como foi o atendimento do técnico? Sua avaliação ficará visível para você e para o técnico.</p>
+            <fieldset class="rating-options">
+              <legend>Nota de 1 a 5 estrelas</legend>
+              <div class="rating-stars">
+                <label><input type="radio" name="rating" value="1" required><span aria-hidden="true">★</span><span class="sr-only">1 estrela</span></label>
+                <label><input type="radio" name="rating" value="2"><span aria-hidden="true">★</span><span class="sr-only">2 estrelas</span></label>
+                <label><input type="radio" name="rating" value="3"><span aria-hidden="true">★</span><span class="sr-only">3 estrelas</span></label>
+                <label><input type="radio" name="rating" value="4"><span aria-hidden="true">★</span><span class="sr-only">4 estrelas</span></label>
+                <label><input type="radio" name="rating" value="5"><span aria-hidden="true">★</span><span class="sr-only">5 estrelas</span></label>
+              </div>
+            </fieldset>
+            <div class="field">
+              <label for="ticket-rating-comment-input">Comentário (opcional)</label>
+              <textarea id="ticket-rating-comment-input" rows="3" maxlength="2000" placeholder="Conte um pouco sobre sua experiência"></textarea>
+            </div>
+            <div class="form-actions">
+              <p class="form-message" id="ticket-rating-message" role="status" aria-live="polite"></p>
+              <button class="button button-primary" type="submit">Enviar avaliação</button>
+            </div>
+          </form>
+        </section>
+
         <!-- AÇÕES DO TÉCNICO / ADMIN -->
         <form class="detail-panel" id="ticket-controls" hidden>
           <h2>Ações do atendimento</h2>
-          <p class="muted" id="assume-note">Assuma o chamado para alterar o status e registrar a solução.</p>
+          <p class="muted" id="assume-note">Assuma o chamado para alterar o status e registrar o relatório.</p>
 
           <div class="field-grid" id="control-fields">
             <div class="field">
               <label for="control-status">Status</label>
               <select id="control-status">
-                <option value="aberto">Aberto</option>
+                <option value="" selected disabled>Selecione um novo status</option>
                 <option value="pendente">Pendente</option>
                 <option value="em_atendimento">Em atendimento</option>
                 <option value="finalizado">Finalizado</option>
@@ -108,21 +138,6 @@
           </div>
         </form>
 
-        <!-- REGISTRAR SOLUÇÃO -->
-        <section class="detail-panel" id="solution-section" hidden>
-          <h2>Registrar solução</h2>
-          <form id="solution-form">
-            <div class="field">
-              <label for="solution">Solução</label>
-              <textarea id="solution" rows="3" placeholder="Descreva o que foi feito para resolver" required></textarea>
-              <small>Ao registrar a solução, o chamado é finalizado. Técnicos precisam registrar antes um relatório/troubleshoot com pelo menos 20 caracteres.</small>
-            </div>
-            <div class="form-actions">
-              <button class="button button-primary" type="submit">Registrar solução e finalizar</button>
-            </div>
-          </form>
-        </section>
-
         <!-- REABRIR (só quem abriu, chamado finalizado) -->
         <section class="detail-panel" id="reopen-section" hidden>
           <h2>Não ficou resolvido?</h2>
@@ -139,12 +154,12 @@
 
         <section class="detail-panel" id="occurrence-section" hidden>
           <h2>Relatório/troubleshoot</h2>
-          <p class="muted">Descreva o problema encontrado. O relato deve ter pelo menos 20 caracteres; as imagens são opcionais.</p>
+          <p class="muted">Descreva o problema encontrado. O relato deve ter pelo menos 10 caracteres; as imagens são opcionais.</p>
           <form id="occurrence-form">
             <div class="field">
               <label for="occurrence-message">Descrição do problema</label>
-              <textarea id="occurrence-message" rows="3" minlength="20" aria-describedby="occurrence-message-help" placeholder="Descreva o problema encontrado no atendimento" required></textarea>
-              <small id="occurrence-message-help">Mínimo de 20 caracteres.</small>
+              <textarea id="occurrence-message" rows="3" minlength="10" aria-describedby="occurrence-message-help" placeholder="Descreva o problema encontrado no atendimento" required></textarea>
+              <small id="occurrence-message-help">Mínimo de 10 caracteres.</small>
             </div>
             <div class="field">
               <label for="occurrence-images">Fotos da ocorrência (opcional)</label>
@@ -173,7 +188,7 @@
         </section>
 
         <!-- COMENTAR -->
-        <section class="detail-panel">
+        <section class="detail-panel" id="comment-section">
           <h2>Adicionar comentário</h2>
           <form id="comment-form">
             <div class="field">

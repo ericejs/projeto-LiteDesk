@@ -169,11 +169,16 @@ const ROTULOS = {
     outros: "Outros",
     solicitante: "Solicitante",
     tecnico: "Técnico",
+    supervisor: "Supervisor",
     admin: "Administrador"
 }
 
 function rotulo(valor) {
     return ROTULOS[valor] || valor || "—"
+}
+
+function ehAdminOuSupervisor(usuario) {
+    return usuario && (usuario.role === "admin" || usuario.role === "supervisor")
 }
 
 // "2026-12-04T13:30:00Z" vira "04/12/2026, 10:30"
@@ -360,11 +365,11 @@ function configurarAlternanciaSenha() {
 // Ajusta o menu conforme quem está logado
 function montarMenu() {
     const usuario = pegarUsuario()
-    const ehAdmin = usuario && usuario.role === "admin"
+    const podeAdministrar = ehAdminOuSupervisor(usuario)
 
-    // Itens marcados com data-admin-only só aparecem para o admin
+    // Itens administrativos aparecem para administradores e supervisores.
     document.querySelectorAll("[data-admin-only]").forEach(function (item) {
-        item.hidden = !ehAdmin
+        item.hidden = !podeAdministrar
     })
 
     // Mostra o nome e o perfil no topo da tela
@@ -377,6 +382,56 @@ function montarMenu() {
     const botaoSair = document.getElementById("botao-sair")
     if (botaoSair) {
         botaoSair.addEventListener("click", sair)
+    }
+
+    configurarLinkNotificacoes(usuario)
+}
+
+function configurarLinkNotificacoes(usuario) {
+    const sideNav = document.querySelector(".side-nav")
+    if (!usuario || !localStorage.getItem("token") || !sideNav) {
+        return
+    }
+
+    const link = document.createElement("a")
+    link.className = "nav-link"
+    link.href = "notificacoes.html"
+    if (window.location.pathname.endsWith("/notificacoes.html")) {
+        link.classList.add("is-active")
+    }
+
+    const icone = document.createElement("span")
+    icone.className = "nav-icon"
+    icone.setAttribute("aria-hidden", "true")
+    icone.textContent = "♢"
+
+    const texto = document.createElement("span")
+    texto.textContent = "Notificações"
+
+    const contador = document.createElement("span")
+    contador.className = "notification-nav-count"
+    contador.id = "notification-nav-count"
+    contador.hidden = true
+    contador.setAttribute("aria-label", "notificações não lidas")
+
+    link.append(icone, texto, contador)
+    sideNav.appendChild(link)
+    atualizarContadorNotificacoes()
+    window.setInterval(atualizarContadorNotificacoes, 60_000)
+}
+
+async function atualizarContadorNotificacoes() {
+    const contador = document.getElementById("notification-nav-count")
+    if (!contador) {
+        return
+    }
+
+    try {
+        const resultado = await api("/notifications/unread-count")
+        contador.textContent = resultado.count > 99 ? "99+" : String(resultado.count)
+        contador.hidden = resultado.count === 0
+    } catch (error) {
+        console.error("Não foi possível carregar o contador de notificações.", error)
     }
 }
 

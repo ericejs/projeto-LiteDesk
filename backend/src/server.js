@@ -3,6 +3,9 @@ import Fastify from "fastify"
 import authRoutes from "./routes/authRoutes.js"
 import ticketsRoutes from "./routes/ticketsRoutes.js"
 import usersRoutes from "./routes/usersRoutes.js"
+import notificationsRoutes from "./routes/notificationsRoutes.js"
+import { iniciarAgendadorNotificacoes } from "./services/notificationScheduler.js"
+import { iniciarAgendadorEmails } from "./services/ticketCompletionEmailScheduler.js"
 import fastifyStatic from "@fastify/static"
 import fastifyMultipart from "@fastify/multipart"
 import path from "node:path"
@@ -41,6 +44,10 @@ fastify.register(usersRoutes, {
     prefix: "/users"
 })
 
+fastify.register(notificationsRoutes, {
+    prefix: "/notifications"
+})
+
 // Entrega os arquivos da pasta frontend (HTML, CSS e JS das telas)
 fastify.register(fastifyStatic, {
     root: path.join(import.meta.dirname, "..", "..", "frontend")
@@ -49,6 +56,8 @@ fastify.register(fastifyStatic, {
 const start = async () => {
     try {
         await fastify.listen({ port: 3000 })
+        await iniciarAgendadorNotificacoes(fastify.log)
+        await iniciarAgendadorEmails(fastify.log)
     } catch (err) {
         fastify.log.error(err)
         process.exit(1)
